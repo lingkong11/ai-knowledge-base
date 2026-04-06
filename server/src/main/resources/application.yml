@@ -1,0 +1,62 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: ai-knowledge-base
+  
+  datasource:
+    url: jdbc:postgresql://localhost:5432/knowledge_base
+    username: postgres
+    password: Root@1234
+    driver-class-name: org.postgresql.Driver
+  
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB
+
+# Milvus配置
+milvus:
+  host: localhost
+  port: 19530
+
+# Embedding配置
+embedding:
+  api:
+    url: https://api.openai.com/v1/embeddings
+    key: ${EMBEDDING_API_KEY:}
+  model: text-embedding-ada-002
+
+# LLM配置
+llm:
+  api:
+    url: https://api.deepseek.com/v1/chat/completions
+    key: ${LLM_API_KEY:}
+  model: deepseek-chat
+
+# RAG配置
+rag:
+  top-k: 5
+
+# 文件上传配置
+kb:
+  upload:
+    path: /data/uploads
+
+# 日志配置
+logging:
+  level:
+    root: INFO
+    com.ai.kb: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
