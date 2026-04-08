@@ -175,7 +175,7 @@ const showSources = ref(true)
 // 加载知识库列表
 const loadKnowledgeBases = async () => {
   try {
-    knowledgeBases.value = await knowledgeApi.getActive()
+    knowledgeBases.value = await knowledgeApi.list()
     if (knowledgeBases.value.length > 0 && !selectedKbId.value) {
       selectedKbId.value = knowledgeBases.value[0].id
       await loadSessions()

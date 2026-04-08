@@ -1,0 +1,38 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=PostgreSQL
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+
+jwt:
+  secret: test-jwt-secret-key-for-unit-testing-minimum-32chars
+  expiration-ms: 7200000
+  refresh-expiration-ms: 604800000
+
+# Embedding/LLM（测试用Mock模式）
+embedding:
+  api:
+    url: http://localhost:9999
+    key: test-key
+  model: text-embedding-ada-002
+  provider: mock
+
+llm:
+  api:
+    url: http://localhost:9999
+    key: test-key
+  model: test-model
+  provider: mock
+
+logging:
+  level:
+    root: WARN
+    com.ai.kb: INFO

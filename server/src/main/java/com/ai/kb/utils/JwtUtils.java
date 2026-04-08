@@ -82,11 +82,11 @@ public class JwtUtils {
                 .id(UUID.randomUUID().toString())              // JWT ID（唯一标识）
                 .subject(userId.toString())                     // 用户ID作为subject
                 .claim("username", username)                   // 用户名
-                .claim("role", role)                           // 角色
-                .claim("type", tokenType)                      // Token类型
-                .issuedAt(now)                                  // 签发时间
-                .expiration(expiration)                        // 过期时间
-                .signWith(getSigningKey(), Jwts.SIG.HS256)     // HS256签名
+                .claim("role", role)                          // 角色
+                .claim("type", tokenType)                     // Token类型
+                .issuedAt(now)                                // 签发时间
+                .expiration(expiration)                      // 过期时间
+                .signWith(getSigningKey(), Jwts.SIG.HS256)  // HS256签名
                 .compact();
     }
 
@@ -101,6 +101,10 @@ public class JwtUtils {
      * @return Claims 对象（失败返回 null）
      */
     public Claims parseToken(String token) {
+        // JJWT 0.12 对 null/空字符串直接抛 IllegalArgumentException
+        if (token == null || token.isBlank()) {
+            return null;
+        }
         try {
             return Jwts.parser()
                     .verifyWith(getSigningKey())
@@ -113,6 +117,8 @@ public class JwtUtils {
             log.warn("[JWT] Token格式错误: {}", e.getMessage());
         } catch (JwtException e) {
             log.warn("[JWT] Token验证失败: {}", e.getMessage());
+        } catch (IllegalArgumentException e) {
+            log.warn("[JWT] Token无效: {}", e.getMessage());
         }
         return null;
     }
