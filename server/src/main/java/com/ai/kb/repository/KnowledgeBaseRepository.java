@@ -1,6 +1,8 @@
 package com.ai.kb.repository;
 
 import com.ai.kb.entity.KnowledgeBase;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -45,4 +47,9 @@ public interface KnowledgeBaseRepository extends JpaRepository<KnowledgeBase, UU
      * 检查知识库是否属于指定用户
      */
     boolean existsByIdAndOwnerId(UUID id, UUID ownerId);
+
+    /**
+     * 搜索知识库（名称模糊匹配）
+     */
+    Page<KnowledgeBase> findByNameContainingIgnoreCase(String name, Pageable pageable);
 }

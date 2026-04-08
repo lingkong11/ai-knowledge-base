@@ -44,6 +44,43 @@ const routes = [
     name: 'Settings',
     component: () => import('@/views/SettingsView.vue'),
     meta: { requiresAuth: true, title: '系统设置' }
+  },
+
+  // ─── 管理后台路由（需 ADMIN 角色）──────────────────────────────
+  {
+    path: '/admin',
+    component: () => import('@/views/admin/AdminLayout.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true },
+    children: [
+      {
+        path: '',
+        redirect: '/admin/stats'
+      },
+      {
+        path: 'stats',
+        name: 'AdminStats',
+        component: () => import('@/views/admin/AdminStatsView.vue'),
+        meta: { title: '系统仪表盘' }
+      },
+      {
+        path: 'users',
+        name: 'AdminUsers',
+        component: () => import('@/views/admin/AdminUserView.vue'),
+        meta: { title: '用户管理' }
+      },
+      {
+        path: 'knowledge',
+        name: 'AdminKnowledge',
+        component: () => import('@/views/admin/AdminKnowledgeView.vue'),
+        meta: { title: '知识库管理' }
+      },
+      {
+        path: 'logs',
+        name: 'AdminLogs',
+        component: () => import('@/views/admin/AdminLogView.vue'),
+        meta: { title: '操作日志' }
+      }
+    ]
   }
 ]
 
@@ -75,11 +112,11 @@ router.beforeEach((to, _from, next) => {
     return
   }
 
-  // ADMIN 路由检查（暂不实现，提前留好结构）
-  // if (to.path.startsWith('/admin') && !userStore.isAdmin) {
-  //   next({ name: 'Knowledge' })
-  //   return
-  // }
+  // ADMIN 路由检查（仅 ADMIN 角色可访问）
+  if (to.meta.requiresAdmin && !userStore.isAdmin) {
+    next({ name: 'Knowledge' })
+    return
+  }
 
   next()
 })

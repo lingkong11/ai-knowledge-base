@@ -28,6 +28,16 @@
           <el-icon><Setting /></el-icon>
           <span>系统设置</span>
         </el-menu-item>
+
+        <!-- 仅 ADMIN 显示系统管理入口 -->
+        <el-menu-item
+          v-if="userStore.isAdmin"
+          index="/admin"
+          @click="router.push('/admin')"
+        >
+          <el-icon><Tools /></el-icon>
+          <span>系统管理</span>
+        </el-menu-item>
       </el-menu>
 
       <!-- 底部用户信息 -->
@@ -102,7 +112,7 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { UserFilled, ArrowDown, User, SwitchButton } from '@element-plus/icons-vue'
+import { UserFilled, ArrowDown, User, SwitchButton, Tools } from '@element-plus/icons-vue'
 import { useUserStore } from './stores/user'
 import { knowledgeApi } from './api'
 
