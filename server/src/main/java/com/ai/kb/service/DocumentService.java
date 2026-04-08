@@ -69,8 +69,8 @@ public class DocumentService {
             // 将文件内容读取为字节数组，避免InputStream关闭问题
             byte[] content = file.getBytes();
             processDocumentAsync(doc.getId(), content, 
-                knowledgeBaseService.findById(knowledgeBaseId).getChunkSize(),
-                knowledgeBaseService.findById(knowledgeBaseId).getChunkOverlap());
+                knowledgeBaseService.findByIdInternal(knowledgeBaseId).getChunkSize(),
+                knowledgeBaseService.findByIdInternal(knowledgeBaseId).getChunkOverlap());
         } catch (Exception e) {
             log.error("[时间戳:{}] [阶段:Service] [任务:上传文档] [动作:error] - 文档ID:{} 错误:{}", 
                 System.currentTimeMillis(), doc.getId(), e.getMessage());
@@ -358,15 +358,18 @@ public class DocumentService {
     }
     
     /**
-     * 删除文档
+     * 删除文档（Controller已做权限校验）
+     *
+     * @param documentId 文档ID
+     * @param userId     操作者ID（用于日志）
      */
     @Transactional
-    public void delete(UUID documentId) {
+    public void delete(UUID documentId, UUID userId) {
         Document doc = documentRepository.findById(documentId)
             .orElseThrow(() -> new RuntimeException("文档不存在: " + documentId));
-        
+
         UUID kbId = doc.getKnowledgeBaseId();
-        
+
         // 删除向量
         List<DocumentChunk> chunks = chunkRepository.findByDocumentId(documentId);
         for (DocumentChunk chunk : chunks) {
@@ -374,23 +377,23 @@ public class DocumentService {
                 try {
                     embeddingService.deleteEmbedding(kbId, chunk.getVectorId());
                 } catch (Exception e) {
-                    log.warn("[时间戳:{}] [阶段:Service] [任务:删除向量] [动作:warning] - 向量ID:{} 错误:{}", 
-                        System.currentTimeMillis(), chunk.getVectorId(), e.getMessage());
+                    log.warn("[Doc Service] 删除向量失败，向量ID:{}，错误:{}",
+                            chunk.getVectorId(), e.getMessage());
                 }
             }
         }
-        
+
         // 删除切片
         chunkRepository.deleteByDocumentId(documentId);
-        
+
         // 删除文档
         documentRepository.deleteById(documentId);
-        
+
         // 更新知识库统计
         updateKnowledgeBaseStats(kbId);
-        
-        log.info("[时间戳:{}] [阶段:Service] [任务:删除文档] [动作:delete] - 文档ID:{}", 
-            System.currentTimeMillis(), documentId);
+
+        log.info("[Doc Service] 删除文档，docId:{}，KB:{}，by user:{}",
+                documentId, kbId, userId);
     }
     
     /**

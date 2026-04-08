@@ -1,60 +1,143 @@
+/**
+ * API 统一封装
+ * 
+ * 特性：
+ * - 自动携带 JWT Token（从 localStorage 读取）
+ * - 401 响应自动跳转登录页
+ * - 统一错误处理
+ * - 统一响应格式 { code, data, message }
+ */
 import axios from 'axios'
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
+
+// ─── Axios 实例 ────────────────────────────────────────────────
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  baseURL: API_BASE_URL,
   timeout: 60000,
-  headers: {
-    'Content-Type': 'application/json'
-  }
+  headers: { 'Content-Type': 'application/json' }
 })
 
-// 请求拦截器
+// ─── 请求拦截器：自动附加 Token ─────────────────────────────────
 api.interceptors.request.use(
   (config) => {
+    const token = localStorage.getItem('accessToken')
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`
+    }
     return config
   },
-  (error) => {
-    return Promise.reject(error)
-  }
+  (error) => Promise.reject(error)
 )
 
-// 响应拦截器
+// ─── 响应拦截器：统一处理错误 ───────────────────────────────────
 api.interceptors.response.use(
   (response) => {
+    // 解包 ApiResponse 格式：{ code, data, message }
+    const payload = response.data
+    if (payload && typeof payload.code === 'number') {
+      if (payload.code !== 0) {
+        // 业务错误
+        return Promise.reject(new Error(payload.message || '请求失败'))
+      }
+      return payload.data  // 成功时直接返回 data
+    }
     return response.data
   },
   (error) => {
-    const message = error.response?.data?.message || error.message || '请求失败'
-    console.error('[API Error]', message)
+    // HTTP 错误处理
+    const status = error.response?.status
+    const message = error.response?.data?.message || error.message || '网络错误'
+
+    if (status === 401) {
+      // Token 失效，清除本地存储并跳转登录
+      localStorage.removeItem('accessToken')
+      localStorage.removeItem('refreshToken')
+      localStorage.removeItem('user')
+      window.location.href = '/login'
+      return Promise.reject(new Error('登录已过期，请重新登录'))
+    }
+
+    if (status === 403) {
+      return Promise.reject(new Error('无权限执行此操作'))
+    }
+
+    if (status === 404) {
+      return Promise.reject(new Error(message))
+    }
+
+    console.error('[API Error]', status, message)
     return Promise.reject(new Error(message))
   }
 )
 
-// ============ 知识库 API ============
-export const knowledgeApi = {
-  // 获取所有知识库
-  getAll: () => api.get('/knowledge'),
-  
-  // 获取活跃知识库
-  getActive: () => api.get('/knowledge/active'),
-  
-  // 获取知识库详情
-  getById: (id) => api.get(`/knowledge/${id}`),
-  
-  // 创建知识库
-  create: (data) => api.post('/knowledge', data),
-  
-  // 更新知识库
-  update: (id, data) => api.put(`/knowledge/${id}`, data),
-  
-  // 删除知识库
-  delete: (id) => api.delete(`/knowledge/${id}`)
+// ═══════════════════════════════════════════════════════════════════
+// 认证 API
+// ═══════════════════════════════════════════════════════════════════
+export const authApi = {
+  /** 注册 */
+  register: (data: { username: string; password: string; email: string }) =>
+    api.post('/auth/register', data),
+
+  /** 登录 */
+  login: (data: { username: string; password: string }) =>
+    api.post('/auth/login', data),
+
+  /** 刷新 Token */
+  refresh: (refreshToken: string) =>
+    api.post('/auth/refresh', { refreshToken }),
+
+  /** 获取当前用户信息 */
+  me: () => api.get('/auth/me'),
+
+  /** 登出 */
+  logout: () => api.post('/auth/logout')
 }
 
-// ============ 文档 API ============
+// ═══════════════════════════════════════════════════════════════════
+// 知识库 API
+// ═══════════════════════════════════════════════════════════════════
+export const knowledgeApi = {
+  /** 获取当前用户可访问的知识库列表 */
+  list: () => api.get('/knowledge'),
+
+  /** 获取知识库详情（含当前用户权限级别） */
+  getById: (id: string) => api.get(`/knowledge/${id}`),
+
+  /** 创建知识库 */
+  create: (data: {
+    name: string
+    description?: string
+    chunkSize?: number
+    chunkOverlap?: number
+    categoryId?: string
+  }) => api.post('/knowledge', data),
+
+  /** 更新知识库 */
+  update: (id: string, data: Record<string, unknown>) =>
+    api.put(`/knowledge/${id}`, data),
+
+  /** 删除知识库 */
+  delete: (id: string) => api.delete(`/knowledge/${id}`),
+
+  /** 获取知识库权限列表（属主） */
+  getPermissions: (id: string) => api.get(`/knowledge/${id}/permissions`),
+
+  /** 授予权限（属主） */
+  grantPermission: (id: string, userId: string, permission: string) =>
+    api.post(`/knowledge/${id}/permissions`, { userId, permission }),
+
+  /** 撤销权限（属主） */
+  revokePermission: (id: string, userId: string) =>
+    api.delete(`/knowledge/${id}/permissions/${userId}`)
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// 文档 API
+// ═══════════════════════════════════════════════════════════════════
 export const documentApi = {
-  // 上传文档
-  upload: (knowledgeBaseId, file) => {
+  /** 上传文档 */
+  upload: (knowledgeBaseId: string, file: File) => {
     const formData = new FormData()
     formData.append('knowledgeBaseId', knowledgeBaseId)
     formData.append('file', file)
@@ -62,45 +145,49 @@ export const documentApi = {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
   },
-  
-  // 获取文档列表
-  getByKnowledgeBase: (knowledgeBaseId) => 
+
+  /** 获取文档列表 */
+  list: (knowledgeBaseId: string) =>
     api.get(`/documents?knowledgeBaseId=${knowledgeBaseId}`),
-  
-  // 获取文档详情
-  getById: (id) => api.get(`/documents/${id}`),
-  
-  // 获取文档切片
-  getChunks: (id) => api.get(`/documents/${id}/chunks`),
-  
-  // 删除文档
-  delete: (id) => api.delete(`/documents/${id}`),
-  
-  // 批量删除
-  batchDelete: (ids) => api.post('/documents/batch-delete', { ids })
+
+  /** 获取文档详情 */
+  getById: (id: string) => api.get(`/documents/${id}`),
+
+  /** 获取文档切片 */
+  getChunks: (id: string) => api.get(`/documents/${id}/chunks`),
+
+  /** 删除文档 */
+  delete: (id: string) => api.delete(`/documents/${id}`),
+
+  /** 批量删除 */
+  batchDelete: (ids: string[]) =>
+    api.post('/documents/batch-delete', { ids })
 }
 
-// ============ 对话 API ============
+// ═══════════════════════════════════════════════════════════════════
+// 对话 API
+// ═══════════════════════════════════════════════════════════════════
 export const chatApi = {
-  // 创建会话
-  createSession: (knowledgeBaseId, title) => 
+  /** 创建会话 */
+  createSession: (knowledgeBaseId: string, title?: string) =>
     api.post('/chat/session', { knowledgeBaseId, title }),
-  
-  // 获取知识库的会话列表
-  getSessions: (knowledgeBaseId) => 
+
+  /** 获取知识库的会话列表 */
+  getSessions: (knowledgeBaseId: string) =>
     api.get(`/chat/sessions?knowledgeBaseId=${knowledgeBaseId}`),
-  
-  // 获取会话历史
-  getSessionHistory: (sessionId) => 
+
+  /** 获取会话消息历史 */
+  getHistory: (sessionId: string) =>
     api.get(`/chat/session/${sessionId}/history`),
-  
-  // 知识问答
-  query: (sessionId, question) => 
+
+  /** 知识问答 */
+  query: (sessionId: string, question: string) =>
     api.post('/chat/query', { sessionId, question }),
-  
-  // 删除会话
-  deleteSession: (sessionId) => 
+
+  /** 删除会话 */
+  deleteSession: (sessionId: string) =>
     api.delete(`/chat/session/${sessionId}`)
 }
 
-export default api
+// ─── 导出 Axios 实例（用于特殊需求如文件下载）───────────────────
+export { api }

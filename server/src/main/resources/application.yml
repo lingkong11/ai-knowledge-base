@@ -4,13 +4,14 @@ server:
 spring:
   application:
     name: ai-knowledge-base
-  
+
   datasource:
     url: jdbc:postgresql://localhost:5432/knowledge_base
     username: postgres
-    password: Root@1234
+    # 空密码：本地开发使用 trusted 认证（pg_hba.conf）
+    password: ${POSTGRES_PASSWORD:}
     driver-class-name: org.postgresql.Driver
-  
+
   jpa:
     hibernate:
       ddl-auto: update
@@ -19,41 +20,49 @@ spring:
       hibernate:
         format_sql: true
         dialect: org.hibernate.dialect.PostgreSQLDialect
-  
+
   servlet:
     multipart:
       max-file-size: 100MB
       max-request-size: 100MB
 
-# Milvus配置
-milvus:
-  host: localhost
-  port: 19530
+# ─── JWT 认证配置 ───────────────────────────────────────────────
+jwt:
+  secret: ${JWT_SECRET:your-256bit-secret-key-change-in-production-please}
+  # Access Token 有效期：2小时
+  expiration-ms: 7200000
+  # Refresh Token 有效期：7天
+  refresh-expiration-ms: 604800000
 
-# Embedding配置
+# ─── Embedding 配置 ─────────────────────────────────────────────
 embedding:
   api:
-    url: https://api.openai.com/v1/embeddings
+    url: ${EMBEDDING_API_URL:https://api.openai.com/v1/embeddings}
     key: ${EMBEDDING_API_KEY:}
-  model: text-embedding-ada-002
+  model: ${EMBEDDING_MODEL:text-embedding-ada-002}
+  provider: ${EMBEDDING_PROVIDER:openai}
 
-# LLM配置
+# ─── LLM 配置 ───────────────────────────────────────────────────
 llm:
   api:
-    url: https://api.deepseek.com/v1/chat/completions
+    url: ${LLM_API_URL:https://api.deepseek.com/v1/chat/completions}
     key: ${LLM_API_KEY:}
-  model: deepseek-chat
+  model: ${LLM_MODEL:deepseek-chat}
+  temperature: ${LLM_TEMPERATURE:0.7}
+  max_tokens: ${LLM_MAX_TOKENS:2000}
+  provider: ${LLM_PROVIDER:deepseek}
 
-# RAG配置
+# ─── RAG 配置 ───────────────────────────────────────────────────
 rag:
-  top-k: 5
+  top-k: ${RAG_TOP_K:5}
+  max-context-length: ${RAG_MAX_CONTEXT:4000}
 
-# 文件上传配置
+# ─── 文件上传配置 ───────────────────────────────────────────────
 kb:
   upload:
-    path: /data/uploads
+    path: ${UPLOAD_PATH:/data/uploads}
 
-# 日志配置
+# ─── 日志配置 ───────────────────────────────────────────────────
 logging:
   level:
     root: INFO

@@ -6,7 +6,7 @@
         <el-icon><Collection /></el-icon>
         <span>AI知识库</span>
       </div>
-      
+
       <el-menu
         :default-active="activeMenu"
         router
@@ -29,8 +29,34 @@
           <span>系统设置</span>
         </el-menu-item>
       </el-menu>
+
+      <!-- 底部用户信息 -->
+      <div class="user-info">
+        <el-dropdown @command="handleUserCommand" trigger="click">
+          <div class="user-trigger">
+            <el-avatar :size="32" :icon="UserFilled" />
+            <div class="user-detail">
+              <div class="username">{{ userStore.username || '未登录' }}</div>
+              <div class="role-tag">{{ userStore.user?.role === 'ADMIN' ? '管理员' : '普通用户' }}</div>
+            </div>
+            <el-icon class="arrow"><ArrowDown /></el-icon>
+          </div>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="profile">
+                <el-icon><User /></el-icon>
+                个人信息
+              </el-dropdown-item>
+              <el-dropdown-item command="logout" divided>
+                <el-icon><SwitchButton /></el-icon>
+                退出登录
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </div>
     </el-aside>
-    
+
     <!-- 主内容区 -->
     <el-container>
       <el-header class="header">
@@ -42,12 +68,12 @@
           </el-button>
         </div>
       </el-header>
-      
+
       <el-main class="main">
         <router-view />
       </el-main>
     </el-container>
-    
+
     <!-- 新建知识库对话框 -->
     <el-dialog v-model="createDialogVisible" title="新建知识库" width="500px">
       <el-form :model="createForm" label-width="100px">
@@ -76,10 +102,13 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import axios from 'axios'
+import { UserFilled, ArrowDown, User, SwitchButton } from '@element-plus/icons-vue'
+import { useUserStore } from './stores/user'
+import { knowledgeApi } from './api'
 
 const route = useRoute()
 const router = useRouter()
+const userStore = useUserStore()
 
 const activeMenu = computed(() => route.path)
 const pageTitle = computed(() => {
@@ -91,6 +120,17 @@ const pageTitle = computed(() => {
   }
   return titles[route.path] || 'AI知识库'
 })
+
+// 用户菜单操作
+async function handleUserCommand(command: string) {
+  if (command === 'logout') {
+    await userStore.logout()
+    ElMessage.success('已退出登录')
+    router.push('/login')
+  } else if (command === 'profile') {
+    ElMessage.info('个人信息功能开发中...')
+  }
+}
 
 // 新建知识库
 const createDialogVisible = ref(false)
@@ -111,12 +151,12 @@ const createKnowledgeBase = async () => {
     ElMessage.warning('请输入知识库名称')
     return
   }
-  
+
   try {
-    await axios.post('/api/knowledge', createForm.value)
+    await knowledgeApi.create(createForm.value)
     ElMessage.success('创建成功')
     createDialogVisible.value = false
-    router.go(0) // 刷新页面
+    router.go(0)
   } catch (error: any) {
     ElMessage.error(error.message || '创建失败')
   }
@@ -131,6 +171,8 @@ const createKnowledgeBase = async () => {
 .sidebar {
   background: #001529;
   color: #fff;
+  display: flex;
+  flex-direction: column;
 }
 
 .logo {
@@ -139,14 +181,16 @@ const createKnowledgeBase = async () => {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: bold;
   color: #fff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .sidebar-menu {
   border-right: none;
   background: transparent;
+  flex: 1;
 }
 
 .header {
@@ -166,5 +210,50 @@ const createKnowledgeBase = async () => {
 .main {
   background: #f5f5f5;
   padding: 24px;
+}
+
+/* 底部用户信息 */
+.user-info {
+  padding: 12px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.user-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 6px;
+  transition: background 0.2s;
+}
+
+.user-trigger:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.user-detail {
+  flex: 1;
+  min-width: 0;
+}
+
+.username {
+  font-size: 13px;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+
+.role-tag {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+  line-height: 1.3;
+}
+
+.arrow {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 12px;
 }
 </style>

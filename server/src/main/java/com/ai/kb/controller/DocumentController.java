@@ -1,12 +1,15 @@
 package com.ai.kb.controller;
 
+import com.ai.kb.dto.ApiResponse;
 import com.ai.kb.entity.Document;
 import com.ai.kb.entity.DocumentChunk;
+import com.ai.kb.entity.User;
 import com.ai.kb.service.DocumentService;
-import com.ai.kb.service.KnowledgeBaseService;
+import com.ai.kb.service.KbPermissionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -16,104 +19,168 @@ import java.util.UUID;
 
 /**
  * 文档管理控制器
+ * 
+ * 所有接口需登录认证。
+ * 权限规则：
+ * - 上传文档：需 EDITOR 权限
+ * - 查询文档：需 ACCESS 权限
+ * - 删除文档：需 EDITOR 权限（通过 DocumentService 处理）
  */
 @Slf4j
 @RestController
 @RequestMapping("/api/documents")
 @RequiredArgsConstructor
 public class DocumentController {
-    
+
     private final DocumentService documentService;
-    private final KnowledgeBaseService knowledgeBaseService;
-    
+    private final KbPermissionService permissionService;
+
     /**
      * 上传文档
+     * 
      * POST /api/documents/upload
+     * 需 EDITOR 权限
      */
     @PostMapping("/upload")
-    public ResponseEntity<Document> upload(
+    public ResponseEntity<ApiResponse<Document>> upload(
             @RequestParam("knowledgeBaseId") UUID knowledgeBaseId,
-            @RequestParam("file") MultipartFile file) {
-        
-        log.info("[时间戳:{}] [阶段:Controller] [任务:上传文档] [动作:upload] - KB:{} 文件:{}", 
-            System.currentTimeMillis(), knowledgeBaseId, file.getOriginalFilename());
-        
+            @RequestParam("file") MultipartFile file,
+            @AuthenticationPrincipal User user) {
+
         if (file.isEmpty()) {
             throw new IllegalArgumentException("文件不能为空");
         }
-        
-        // 验证知识库存在
-        knowledgeBaseService.findById(knowledgeBaseId);
-        
-        // 上传文档
+
+        // 权限校验：需编辑权限
+        if (!permissionService.isEditor(knowledgeBaseId, user.getId())) {
+            throw new RuntimeException("无上传权限，请联系知识库管理员授权");
+        }
+
+        log.info("[Doc Controller] POST /api/documents/upload - user:{}, KB:{}, file:{}",
+                user.getUsername(), knowledgeBaseId, file.getOriginalFilename());
+
         Document doc = documentService.upload(knowledgeBaseId, file);
-        
-        return ResponseEntity.ok(doc);
+        return ResponseEntity.ok(ApiResponse.success(doc));
     }
-    
+
     /**
-     * 获取文档列表
+     * 获取知识库下的所有文档
+     * 
      * GET /api/documents?knowledgeBaseId=xxx
      */
     @GetMapping
-    public ResponseEntity<List<Document>> findByKnowledgeBase(@RequestParam UUID knowledgeBaseId) {
-        return ResponseEntity.ok(documentService.findByKnowledgeBase(knowledgeBaseId));
+    public ResponseEntity<ApiResponse<List<Document>>> findByKnowledgeBase(
+            @RequestParam UUID knowledgeBaseId,
+            @AuthenticationPrincipal User user) {
+
+        if (!permissionService.hasAccess(knowledgeBaseId, user.getId())) {
+            throw new RuntimeException("无权访问该知识库");
+        }
+
+        List<Document> docs = documentService.findByKnowledgeBase(knowledgeBaseId);
+        return ResponseEntity.ok(ApiResponse.success(docs));
     }
-    
+
     /**
      * 获取文档详情
+     * 
      * GET /api/documents/{id}
      */
     @GetMapping("/{id}")
-    public ResponseEntity<Document> findById(@PathVariable UUID id) {
-        return ResponseEntity.ok(documentService.findById(id));
+    public ResponseEntity<ApiResponse<Document>> findById(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal User user) {
+
+        Document doc = documentService.findById(id);
+
+        if (!permissionService.hasAccess(doc.getKnowledgeBaseId(), user.getId())) {
+            throw new RuntimeException("无权访问该文档");
+        }
+
+        return ResponseEntity.ok(ApiResponse.success(doc));
     }
-    
+
     /**
      * 获取文档切片列表
+     * 
      * GET /api/documents/{id}/chunks
      */
     @GetMapping("/{id}/chunks")
-    public ResponseEntity<List<DocumentChunk>> getChunks(@PathVariable UUID id) {
-        return ResponseEntity.ok(documentService.getDocumentChunks(id));
+    public ResponseEntity<ApiResponse<List<DocumentChunk>>> getChunks(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal User user) {
+
+        Document doc = documentService.findById(id);
+
+        if (!permissionService.hasAccess(doc.getKnowledgeBaseId(), user.getId())) {
+            throw new RuntimeException("无权访问该文档");
+        }
+
+        List<DocumentChunk> chunks = documentService.getDocumentChunks(id);
+        return ResponseEntity.ok(ApiResponse.success(chunks));
     }
-    
+
     /**
-     * 删除文档
+     * 删除文档（需编辑权限）
+     * 
      * DELETE /api/documents/{id}
      */
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable UUID id) {
-        documentService.delete(id);
-        return ResponseEntity.ok().build();
+    public ResponseEntity<ApiResponse<Void>> delete(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal User user) {
+
+        Document doc = documentService.findById(id);
+
+        if (!permissionService.isEditor(doc.getKnowledgeBaseId(), user.getId())) {
+            throw new RuntimeException("无删除权限");
+        }
+
+        documentService.delete(id, user.getId());
+        return ResponseEntity.ok(ApiResponse.success());
     }
-    
+
     /**
-     * 批量删除文档
+     * 批量删除文档（需编辑权限）
+     * 
      * POST /api/documents/batch-delete
      */
     @PostMapping("/batch-delete")
-    public ResponseEntity<Map<String, Object>> batchDelete(@RequestBody Map<String, List<String>> request) {
-        List<String> ids = request.get("ids");
+    public ResponseEntity<ApiResponse<Map<String, Object>>> batchDelete(
+            @RequestBody Map<String, Object> request,
+            @AuthenticationPrincipal User user) {
+
+        @SuppressWarnings("unchecked")
+        List<String> idList = (List<String>) request.get("ids");
+        if (idList == null || idList.isEmpty()) {
+            throw new IllegalArgumentException("请选择要删除的文档");
+        }
+
+        // 批量权限校验（取第一个文档校验知识库权限）
+        String firstId = idList.get(0);
+        Document firstDoc = documentService.findById(UUID.fromString(firstId));
+
+        if (!permissionService.isEditor(firstDoc.getKnowledgeBaseId(), user.getId())) {
+            throw new RuntimeException("无批量删除权限");
+        }
+
         int successCount = 0;
         int failCount = 0;
-        
-        for (String idStr : ids) {
+        for (String idStr : idList) {
             try {
-                UUID id = UUID.fromString(idStr);
-                documentService.delete(id);
+                documentService.delete(UUID.fromString(idStr), user.getId());
                 successCount++;
             } catch (Exception e) {
                 failCount++;
-                log.error("[时间戳:{}] [阶段:Controller] [任务:批量删除] [动作:error] - ID:{} 错误:{}", 
-                    System.currentTimeMillis(), idStr, e.getMessage());
+                log.error("[Doc Controller] 批量删除失败，id:{}, error:{}", idStr, e.getMessage());
             }
         }
-        
-        return ResponseEntity.ok(Map.of(
-            "success", successCount,
-            "failed", failCount,
-            "total", ids.size()
-        ));
+
+        Map<String, Object> result = Map.of(
+                "success", successCount,
+                "failed", failCount,
+                "total", idList.size()
+        );
+        return ResponseEntity.ok(ApiResponse.success(result));
     }
 }
