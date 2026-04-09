@@ -372,8 +372,14 @@ const filteredDocuments = computed(() => {
 
 // 获取知识库信息 + 加载文档列表
 onMounted(async () => {
-  // 从路由参数获取知识库ID
-  const kbId = route.params.id as string
+  // 优先从路由参数获取
+  let kbId = route.params.id as string
+  
+  // 其次从 query 参数获取
+  if (!kbId) {
+    kbId = route.query.kbId as string
+  }
+  
   if (kbId) {
     selectedKbId.value = kbId
     // 获取知识库名称
@@ -390,6 +396,7 @@ onMounted(async () => {
     loadDocuments()
     loadStats()
   }
+  // 如果没有 kbId，显示知识库选择提示
 })
 
 // 选择知识库

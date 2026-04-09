@@ -30,7 +30,8 @@ const routes = [
   {
     path: '/documents',
     name: 'Documents',
-    redirect: '/knowledge'
+    component: () => import('@/views/DocumentList.vue'),
+    meta: { requiresAuth: true, title: '文档管理' }
   },
   {
     path: '/knowledge/:id',

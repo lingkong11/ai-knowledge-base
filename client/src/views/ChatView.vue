@@ -156,6 +156,7 @@
 import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { knowledgeApi, chatApi } from '@/api'
+import { useUserStore } from '@/stores/user'
 import { marked } from 'marked'
 import { Loading } from '@element-plus/icons-vue'
 
