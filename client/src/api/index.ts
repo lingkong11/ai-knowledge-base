@@ -225,5 +225,62 @@ export const statisticsApi = {
   }
 }
 
+// ═══════════════════════════════════════════════════════════════════
+// 导出 API
+// ═══════════════════════════════════════════════════════════════════
+export const exportApi = {
+  /**
+   * 导出单个会话
+   * @param sessionId 会话ID
+   * @param format 格式：markdown, json, csv
+   * @param filename 下载文件名
+   */
+  exportSession: async (sessionId: string, format: string, filename?: string) => {
+    const response = await api.post(
+      `/export/session/${sessionId}?format=${format}&includeMetadata=true`,
+      {},
+      { responseType: 'blob' }
+    )
+
+    const blob = new Blob([response as BlobPart])
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename || `session_${sessionId}.${format === 'markdown' ? 'md' : format}`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    window.URL.revokeObjectURL(url)
+  },
+
+  /**
+   * 批量导出会话
+   * @param sessionIds 会话ID列表
+   * @param format 格式：json, markdown
+   */
+  batchExport: async (sessionIds: string[], format: string) => {
+    const response = await api.post(
+      '/export/batch',
+      { sessionIds, format },
+      { responseType: 'blob' }
+    )
+
+    const blob = new Blob([response as BlobPart])
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `sessions_${Date.now()}.${format === 'markdown' ? 'md' : format}`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    window.URL.revokeObjectURL(url)
+  },
+
+  /**
+   * 获取支持的导出格式
+   */
+  getFormats: () => api.get<string[]>('/export/formats')
+}
+
 // ─── 导出 Axios 实例（用于特殊需求如文件下载）───────────────────
 export { api }

@@ -132,9 +132,9 @@
               @keydown.enter.ctrl="sendQuestion"
               :disabled="loading"
             />
-            <el-button 
-              type="primary" 
-              @click="sendQuestion" 
+            <el-button
+              type="primary"
+              @click="sendQuestion"
               :loading="loading"
               :disabled="!inputQuestion.trim()"
             >
@@ -144,7 +144,22 @@
           </div>
           <div class="input-tip">
             <span>Ctrl + Enter 发送</span>
-            <el-checkbox v-model="showSources">显示参考来源</el-checkbox>
+            <div class="input-actions">
+              <el-checkbox v-model="showSources">显示参考来源</el-checkbox>
+              <el-dropdown @command="handleExport" v-if="messages.length > 0">
+                <el-button type="info" size="small" text>
+                  <el-icon><Download /></el-icon>
+                  导出
+                </el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="markdown">Markdown</el-dropdown-item>
+                    <el-dropdown-item command="json">JSON</el-dropdown-item>
+                    <el-dropdown-item command="csv">CSV</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
           </div>
         </el-footer>
       </el-container>
@@ -155,7 +170,7 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { knowledgeApi, chatApi } from '@/api'
+import { knowledgeApi, chatApi, exportApi } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { marked } from 'marked'
 import { Loading } from '@element-plus/icons-vue'
@@ -355,20 +370,32 @@ const sendQuestion = async () => {
 const deleteSession = async (sessionId: string) => {
   try {
     await ElMessageBox.confirm('确定删除该会话吗？', '提示', { type: 'warning' })
-    
+
     await chatApi.deleteSession(sessionId)
     sessions.value = sessions.value.filter(s => s.id !== sessionId)
-    
+
     if (currentSession.value?.id === sessionId) {
       currentSession.value = null
       messages.value = []
     }
-    
+
     ElMessage.success('删除成功')
   } catch (error: any) {
     if (error !== 'cancel') {
       ElMessage.error(error.message || '删除失败')
     }
+  }
+}
+
+// 导出会话
+const handleExport = async (format: string) => {
+  if (!currentSession.value) return
+
+  try {
+    await exportApi.exportSession(currentSession.value.id, format)
+    ElMessage.success('导出成功')
+  } catch (error: any) {
+    ElMessage.error(error.message || '导出失败')
   }
 }
 
@@ -605,5 +632,11 @@ onMounted(() => {
   justify-content: space-between;
   font-size: 12px;
   color: #909399;
+}
+
+.input-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 </style>
