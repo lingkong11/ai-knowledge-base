@@ -26,7 +26,7 @@ public class DocumentChunk {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
     
-    @Column(columnDefinition = "jsonb")
+    @Column(columnDefinition = "TEXT")
     private String metadata; // JSON格式的元数据
     
     @Column(name = "vector_id")
