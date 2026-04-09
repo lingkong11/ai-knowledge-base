@@ -123,7 +123,11 @@ function formatDate(iso: string) {
 async function loadUsers() {
   loading.value = true
   try {
-    const result: any = await getUsers(page.value - 1, pageSize.value, keyword.value)
+    const result: any = await getUsers({
+      page: page.value - 1,
+      size: pageSize.value,
+      keyword: keyword.value
+    })
     users.value = result.content || []
     total.value = result.totalElements || 0
   } catch (e: any) {

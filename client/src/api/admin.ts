@@ -13,10 +13,14 @@ export function getStats() {
 /**
  * 分页用户列表
  */
-export function getUsers(page = 0, size = 10, keyword?: string) {
-  const params = new URLSearchParams({ page: String(page), size: String(size) })
-  if (keyword) params.append('keyword', keyword)
-  return api.get(`/admin/users?${params}`)
+export function getUsers(params: { page?: number; size?: number; keyword?: string; query?: string } = {}) {
+  const searchParams = new URLSearchParams({
+    page: String(params.page ?? 0),
+    size: String(params.size ?? 10)
+  })
+  if (params.keyword) searchParams.append('keyword', params.keyword)
+  if (params.query) searchParams.append('query', params.query)
+  return api.get(`/admin/users?${searchParams}`)
 }
 
 /**
