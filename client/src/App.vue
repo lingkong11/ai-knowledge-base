@@ -1,6 +1,6 @@
 <template>
   <!-- 未登录：显示登录页 -->
-  <LoginView v-if="!userStore.isAuthenticated" />
+  <LoginView v-if="!isAppReady || !userStore.isAuthenticated" />
   
   <!-- 已登录：显示主应用布局 -->
   <el-container v-else class="app-container">
@@ -113,7 +113,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { UserFilled, ArrowDown, User, SwitchButton, Tools } from '@element-plus/icons-vue'
@@ -124,6 +124,17 @@ import LoginView from './views/LoginView.vue'
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+
+// 标记 App 是否已完成初始化（解决响应式时序问题）
+const isAppReady = ref(false)
+
+// 组件挂载后标记就绪
+onMounted(() => {
+  // 延迟一下确保响应式系统完全激活
+  setTimeout(() => {
+    isAppReady.value = true
+  }, 0)
+})
 
 const activeMenu = computed(() => route.path)
 const pageTitle = computed(() => {
