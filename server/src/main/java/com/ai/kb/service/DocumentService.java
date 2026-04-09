@@ -18,8 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
@@ -63,6 +67,21 @@ public class DocumentService {
         doc.setStatus("PENDING");
         
         doc = documentRepository.save(doc);
+        
+        // 保存原始文件到磁盘（用于在线预览和下载）
+        try {
+            Path uploadDir = Paths.get(uploadPath);
+            Files.createDirectories(uploadDir);
+            String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "unknown";
+            String storedFilename = doc.getId() + "_" + originalFilename;
+            Path filePath = uploadDir.resolve(storedFilename);
+            file.transferTo(filePath.toFile());
+            doc.setFilePath(filePath.toString());
+            doc = documentRepository.save(doc);
+            log.info("[文档上传] 原始文件已保存: {}", filePath);
+        } catch (IOException e) {
+            log.warn("[文档上传] 原始文件保存失败，仅保留切片数据: {}", e.getMessage());
+        }
         
         // 异步处理文档
         try {
@@ -430,19 +449,32 @@ public class DocumentService {
     /**
      * 获取文档原始内容（二进制）
      * 
-     * 注意：当前实现从切片还原原始内容，未来可改为从文件存储读取
+     * 优先返回磁盘上的原始文件（PDF/Office 等需要原始格式才能预览），
+     * 如果原始文件不存在则降级返回切片拼接的纯文本。
      */
     public byte[] getDocumentRawContent(UUID documentId) {
         Document doc = documentRepository.findById(documentId)
             .orElseThrow(() -> new RuntimeException("文档不存在: " + documentId));
-
+        
+        // 优先返回磁盘上的原始文件
+        if (doc.getFilePath() != null) {
+            Path path = Paths.get(doc.getFilePath());
+            if (Files.exists(path)) {
+                try {
+                    return Files.readAllBytes(path);
+                } catch (IOException e) {
+                    log.warn("[文档预览] 原始文件读取失败，降级为切片内容: {}", e.getMessage());
+                }
+            }
+        }
+        
+        // 降级：拼接所有切片内容（纯文本，非 PDF 原始格式）
         List<DocumentChunk> chunks = chunkRepository.findByDocumentIdOrderByChunkIndex(documentId);
         
         if (chunks.isEmpty()) {
             return "文档切片为空，请等待异步处理完成".getBytes(StandardCharsets.UTF_8);
         }
 
-        // 拼接所有切片内容
         StringBuilder content = new StringBuilder();
         for (DocumentChunk chunk : chunks) {
             content.append(chunk.getContent()).append("\n\n");
