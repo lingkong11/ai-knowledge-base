@@ -86,4 +86,56 @@ public interface ChatStatisticsRepository extends JpaRepository<ChatStatistics, 
      */
     List<ChatStatistics> findByKnowledgeBaseIdAndCreatedAtBetween(
         UUID knowledgeBaseId, LocalDateTime start, LocalDateTime end);
+
+    // ═══════════════════════════════════════════════════════════════
+    // 推荐相关查询
+    // ═══════════════════════════════════════════════════════════════
+
+    /**
+     * 获取知识库热门文档（被引用次数最多）
+     * 返回格式: [documentId(String), quoteCount(Long)]
+     */
+    @Query(value = """
+        SELECT 
+            TRIM(BOTH '"' FROM CAST(jsonb_array_elements_text(c.source_document_ids::jsonb) AS VARCHAR)) as document_id,
+            COUNT(*) as quote_count
+        FROM chat_statistics c
+        WHERE c.knowledge_base_id = :kbId
+            AND c.source_document_ids IS NOT NULL
+            AND c.source_document_ids != '[]'
+        GROUP BY document_id
+        ORDER BY quote_count DESC
+        LIMIT :limit
+        """, nativeQuery = true)
+    List<Object[]> findHotDocuments(@Param("kbId") UUID knowledgeBaseId, @Param("limit") int limit);
+
+    /**
+     * 获取全局热门文档
+     * 返回格式: [documentId(String), quoteCount(Long)]
+     */
+    @Query(value = """
+        SELECT 
+            TRIM(BOTH '"' FROM CAST(jsonb_array_elements_text(c.source_document_ids::jsonb) AS VARCHAR)) as document_id,
+            COUNT(*) as quote_count
+        FROM chat_statistics c
+        WHERE c.source_document_ids IS NOT NULL
+            AND c.source_document_ids != '[]'
+        GROUP BY document_id
+        ORDER BY quote_count DESC
+        LIMIT :limit
+        """, nativeQuery = true)
+    List<Object[]> findGlobalHotDocuments(@Param("limit") int limit);
+
+    /**
+     * 获取用户常访问的知识库
+     */
+    @Query(value = """
+        SELECT c.knowledge_base_id
+        FROM chat_statistics c
+        WHERE c.user_id = :userId
+        GROUP BY c.knowledge_base_id
+        ORDER BY COUNT(*) DESC
+        LIMIT :limit
+        """, nativeQuery = true)
+    List<UUID> findFrequentKnowledgeBases(@Param("userId") UUID userId, @Param("limit") int limit);
 }

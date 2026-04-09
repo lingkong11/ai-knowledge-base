@@ -310,5 +310,30 @@ export const exportApi = {
   getFormats: () => api.get<string[]>('/export/formats')
 }
 
+// ═══════════════════════════════════════════════════════════════════
+// 推荐 API
+// ═══════════════════════════════════════════════════════════════════
+export const recommendationApi = {
+  /** 获取热门文档推荐 */
+  getHot: (kbId: string, limit = 5) =>
+    api.get(`/recommendations/hot?kbId=${kbId}&limit=${limit}`),
+
+  /** 获取相关文档推荐 */
+  getRelated: (docId: string, limit = 5) =>
+    api.get(`/recommendations/related?docId=${docId}&limit=${limit}`),
+
+  /** 获取个性化推荐 */
+  getPersonalized: (limit = 5) =>
+    api.get(`/recommendations/personalized?limit=${limit}`),
+
+  /** 获取全局热门 */
+  getGlobalHot: (limit = 5) =>
+    api.get(`/recommendations/global-hot?limit=${limit}`),
+
+  /** 获取搜索推荐 */
+  getSearchRecommendations: (kbId: string, query: string, limit = 5) =>
+    api.get(`/recommendations/search?kbId=${kbId}&query=${encodeURIComponent(query)}&limit=${limit}`)
+}
+
 // ─── 导出 Axios 实例（用于特殊需求如文件下载）───────────────────
 export { api }
