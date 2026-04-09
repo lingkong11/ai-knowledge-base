@@ -426,4 +426,28 @@ public class DocumentService {
         
         return content.toString();
     }
+
+    /**
+     * 获取文档原始内容（二进制）
+     * 
+     * 注意：当前实现从切片还原原始内容，未来可改为从文件存储读取
+     */
+    public byte[] getDocumentRawContent(UUID documentId) {
+        Document doc = documentRepository.findById(documentId)
+            .orElseThrow(() -> new RuntimeException("文档不存在: " + documentId));
+
+        List<DocumentChunk> chunks = chunkRepository.findByDocumentIdOrderByChunkIndex(documentId);
+        
+        if (chunks.isEmpty()) {
+            return "文档切片为空，请等待异步处理完成".getBytes(StandardCharsets.UTF_8);
+        }
+
+        // 拼接所有切片内容
+        StringBuilder content = new StringBuilder();
+        for (DocumentChunk chunk : chunks) {
+            content.append(chunk.getContent()).append("\n\n");
+        }
+        
+        return content.toString().getBytes(StandardCharsets.UTF_8);
+    }
 }

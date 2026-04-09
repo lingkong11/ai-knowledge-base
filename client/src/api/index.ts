@@ -159,6 +159,10 @@ export const documentApi = {
   /** 预览文档内容 */
   preview: (id: string) => api.get(`/documents/${id}/preview`),
 
+  /** 获取文档原始内容（用于预览） */
+  getContent: (id: string) =>
+    api.get(`/documents/${id}/content`, { responseType: 'blob' }),
+
   /** 删除文档 */
   delete: (id: string) => api.delete(`/documents/${id}`),
 

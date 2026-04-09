@@ -283,19 +283,14 @@
       </div>
     </el-dialog>
 
-    <!-- 文档预览抽屉 -->
-    <el-drawer
+    <!-- 文档预览组件 -->
+    <DocumentPreview
       v-model="showPreviewDrawer"
-      :title="previewDocData?.fileName || '文档预览'"
-      size="60%"
-      direction="rtl"
-    >
-      <div v-if="previewLoading" v-loading="true" style="height: 200px"></div>
-      <el-empty v-else-if="!previewContent" description="无法预览此文件" />
-      <div v-else class="preview-content">
-        <pre>{{ previewContent }}</pre>
-      </div>
-    </el-drawer>
+      :document-id="previewDocData?.id"
+      :document-title="previewDocData?.fileName"
+      :file-type="previewDocData?.fileType"
+      :file-size="previewDocData?.fileSize"
+    />
   </div>
 </template>
 
@@ -308,6 +303,7 @@ import {
   ArrowLeft, Folder, Grid, CircleCheck, Loading 
 } from '@element-plus/icons-vue'
 import { knowledgeApi, documentApi } from '../api'
+import DocumentPreview from '../components/DocumentPreview.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -347,8 +343,6 @@ const chunksLoading = ref(false)
 // 预览
 const showPreviewDrawer = ref(false)
 const previewDocData = ref<any>(null)
-const previewContent = ref<string>('')
-const previewLoading = ref(false)
 
 // 过滤后的文档列表
 const filteredDocuments = computed(() => {
@@ -494,21 +488,9 @@ const uploadFiles = async () => {
 }
 
 // 预览文档
-const previewDoc = async (doc: any) => {
+const previewDoc = (doc: any) => {
   previewDocData.value = doc
   showPreviewDrawer.value = true
-  previewLoading.value = true
-  previewContent.value = ''
-
-  try {
-    // 调用预览接口
-    const content = await documentApi.preview(doc.id)
-    previewContent.value = content
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取预览失败')
-  } finally {
-    previewLoading.value = false
-  }
 }
 
 // 查看切片

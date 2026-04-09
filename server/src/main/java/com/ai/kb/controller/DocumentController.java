@@ -161,6 +161,52 @@ public class DocumentController {
     }
 
     /**
+     * 获取文档原始内容（用于在线预览）
+     * 
+     * GET /api/documents/{id}/content
+     */
+    @GetMapping("/{id}/content")
+    public ResponseEntity<byte[]> getContent(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal User user) {
+
+        Document doc = documentService.findById(id);
+
+        if (!permissionService.hasAccess(doc.getKnowledgeBaseId(), user.getId())) {
+            throw new RuntimeException("无权访问该文档");
+        }
+
+        byte[] content = documentService.getDocumentRawContent(id);
+        
+        // 根据文件类型设置 Content-Type
+        String contentType = determineContentType(doc.getFileType());
+        
+        return ResponseEntity.ok()
+                .header("Content-Type", contentType)
+                .header("Content-Disposition", "inline; filename=\"" + doc.getTitle() + "\"")
+                .body(content);
+    }
+
+    /**
+     * 根据文件类型确定 Content-Type
+     */
+    private String determineContentType(String fileType) {
+        if (fileType == null) return "application/octet-stream";
+        
+        return switch (fileType.toLowerCase()) {
+            case "pdf" -> "application/pdf";
+            case "txt", "text" -> "text/plain; charset=UTF-8";
+            case "md", "markdown" -> "text/markdown; charset=UTF-8";
+            case "json" -> "application/json";
+            case "xml" -> "application/xml";
+            case "html", "htm" -> "text/html";
+            case "css" -> "text/css";
+            case "js" -> "application/javascript";
+            default -> "application/octet-stream";
+        };
+    }
+
+    /**
      * 批量删除文档（需编辑权限）
      * 
      * POST /api/documents/batch-delete
