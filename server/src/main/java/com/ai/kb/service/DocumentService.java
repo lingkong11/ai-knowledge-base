@@ -84,9 +84,10 @@ public class DocumentService {
     
     /**
      * 异步处理文档（解析+切片+向量化）
+     * 注意：@Async方法不应使用@Transactional，会导致事务传播问题
+     * 切片保存使用独立的事务传播策略
      */
     @Async
-    @Transactional
     public CompletableFuture<Void> processDocumentAsync(UUID documentId, byte[] content, int chunkSize, int chunkOverlap) {
         Document doc = documentRepository.findById(documentId)
             .orElseThrow(() -> new RuntimeException("文档不存在: " + documentId));
