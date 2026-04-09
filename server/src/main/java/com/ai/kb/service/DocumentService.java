@@ -403,4 +403,27 @@ public class DocumentService {
     public List<DocumentChunk> getDocumentChunks(UUID documentId) {
         return chunkRepository.findByDocumentIdOrderByChunkIndex(documentId);
     }
+
+    /**
+     * 获取文档内容（文本预览）
+     */
+    public String getDocumentContent(UUID documentId) {
+        Document doc = documentRepository.findById(documentId)
+            .orElseThrow(() -> new RuntimeException("文档不存在: " + documentId));
+
+        List<DocumentChunk> chunks = chunkRepository.findByDocumentIdOrderByChunkIndex(documentId);
+        
+        if (chunks.isEmpty()) {
+            return "文档切片为空，请等待异步处理完成";
+        }
+
+        // 拼接所有切片内容用于预览
+        StringBuilder content = new StringBuilder();
+        for (int i = 0; i < chunks.size(); i++) {
+            content.append("【切片 ").append(i + 1).append("】\n");
+            content.append(chunks.get(i).getContent()).append("\n\n");
+        }
+        
+        return content.toString();
+    }
 }

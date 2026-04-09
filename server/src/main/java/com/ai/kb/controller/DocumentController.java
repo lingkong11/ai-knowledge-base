@@ -141,6 +141,26 @@ public class DocumentController {
     }
 
     /**
+     * 文档预览（返回文本内容）
+     * 
+     * GET /api/documents/{id}/preview
+     */
+    @GetMapping("/{id}/preview")
+    public ResponseEntity<ApiResponse<String>> preview(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal User user) {
+
+        Document doc = documentService.findById(id);
+
+        if (!permissionService.hasAccess(doc.getKnowledgeBaseId(), user.getId())) {
+            throw new RuntimeException("无权访问该文档");
+        }
+
+        String content = documentService.getDocumentContent(id);
+        return ResponseEntity.ok(ApiResponse.success(content));
+    }
+
+    /**
      * 批量删除文档（需编辑权限）
      * 
      * POST /api/documents/batch-delete
