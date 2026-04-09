@@ -204,5 +204,26 @@ export const chatApi = {
     api.delete(`/chat/session/${sessionId}`)
 }
 
+// ═══════════════════════════════════════════════════════════════════
+// 统计 API
+// ═══════════════════════════════════════════════════════════════════
+export const statisticsApi = {
+  /** 获取统计概览 */
+  getOverview: (start?: string, end?: string) => {
+    const params: Record<string, string> = {}
+    if (start) params.start = start
+    if (end) params.end = end
+    return api.get('/statistics/overview', { params })
+  },
+
+  /** 获取未解答问题列表 */
+  getUnanswered: (start?: string, end?: string) => {
+    const params: Record<string, string> = {}
+    if (start) params.start = start
+    if (end) params.end = end
+    return api.get('/statistics/unanswered', { params })
+  }
+}
+
 // ─── 导出 Axios 实例（用于特殊需求如文件下载）───────────────────
 export { api }

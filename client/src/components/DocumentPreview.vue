@@ -80,7 +80,7 @@ import { Document, Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { documentApi } from '@/api/knowledge'
+import { documentApi } from '@/api'
 
 interface Props {
   modelValue: boolean

@@ -28,6 +28,10 @@
           <el-icon><Document /></el-icon>
           <span>操作日志</span>
         </el-menu-item>
+        <el-menu-item index="/admin/statistics">
+          <el-icon><ChatLineRound /></el-icon>
+          <span>问答统计</span>
+        </el-menu-item>
       </el-menu>
 
       <!-- 底部返回 -->
@@ -62,7 +66,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Setting, DataAnalysis, User, Collection, Document, ArrowLeft, Warning } from '@element-plus/icons-vue'
+import { Setting, DataAnalysis, User, Collection, Document, ArrowLeft, Warning, ChatLineRound } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
@@ -75,7 +79,8 @@ const pageTitle = computed(() => {
     '/admin/stats': '系统仪表盘',
     '/admin/users': '用户管理',
     '/admin/knowledge': '知识库管理',
-    '/admin/logs': '操作日志'
+    '/admin/logs': '操作日志',
+    '/admin/statistics': '问答统计'
   }
   return titles[route.path] || '管理后台'
 })

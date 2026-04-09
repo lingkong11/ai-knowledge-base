@@ -85,6 +85,12 @@ const routes = [
         name: 'AdminLogs',
         component: () => import('@/views/admin/AdminLogView.vue'),
         meta: { title: '操作日志' }
+      },
+      {
+        path: 'statistics',
+        name: 'AdminStatistics',
+        component: () => import('@/views/admin/AdminStatisticsView.vue'),
+        meta: { title: '问答统计' }
       }
     ]
   }
