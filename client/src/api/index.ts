@@ -150,6 +150,14 @@ export const documentApi = {
   list: (knowledgeBaseId: string) =>
     api.get(`/documents?knowledgeBaseId=${knowledgeBaseId}`),
 
+  /** 搜索文档 */
+  search: (knowledgeBaseId: string, keyword: string) =>
+    api.get(`/documents/search?knowledgeBaseId=${knowledgeBaseId}&keyword=${encodeURIComponent(keyword)}`),
+
+  /** 获取文档统计 */
+  getStats: (knowledgeBaseId: string) =>
+    api.get(`/documents/stats?knowledgeBaseId=${knowledgeBaseId}`),
+
   /** 获取文档详情 */
   getById: (id: string) => api.get(`/documents/${id}`),
 

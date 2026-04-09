@@ -450,4 +450,36 @@ public class DocumentService {
         
         return content.toString().getBytes(StandardCharsets.UTF_8);
     }
+
+    /**
+     * 搜索文档（按文件名）
+     */
+    public List<Document> search(UUID knowledgeBaseId, String keyword) {
+        if (keyword == null || keyword.trim().isEmpty()) {
+            return documentRepository.findByKnowledgeBaseId(knowledgeBaseId);
+        }
+        return documentRepository.searchByFileName(knowledgeBaseId, keyword.trim());
+    }
+
+    /**
+     * 获取文档统计
+     */
+    public Map<String, Object> getStats(UUID knowledgeBaseId) {
+        long total = documentRepository.countByKnowledgeBaseId(knowledgeBaseId);
+        List<Object[]> statusCounts = documentRepository.countByStatusGrouped(knowledgeBaseId);
+
+        Map<String, Long> statusMap = new HashMap<>();
+        for (Object[] row : statusCounts) {
+            String status = (String) row[0];
+            Long count = (Long) row[1];
+            statusMap.put(status, count);
+        }
+
+        return Map.of(
+                "total", total,
+                "processing", statusMap.getOrDefault("PROCESSING", 0L),
+                "indexed", statusMap.getOrDefault("INDEXED", 0L),
+                "failed", statusMap.getOrDefault("FAILED", 0L)
+        );
+    }
 }

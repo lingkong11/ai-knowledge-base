@@ -249,4 +249,41 @@ public class DocumentController {
         );
         return ResponseEntity.ok(ApiResponse.success(result));
     }
+
+    /**
+     * 搜索文档（按文件名）
+     * 
+     * GET /api/documents/search?knowledgeBaseId=xxx&keyword=xxx
+     */
+    @GetMapping("/search")
+    public ResponseEntity<ApiResponse<List<Document>>> search(
+            @RequestParam UUID knowledgeBaseId,
+            @RequestParam String keyword,
+            @AuthenticationPrincipal User user) {
+
+        if (!permissionService.hasAccess(knowledgeBaseId, user.getId())) {
+            throw new RuntimeException("无权访问该知识库");
+        }
+
+        List<Document> docs = documentService.search(knowledgeBaseId, keyword);
+        return ResponseEntity.ok(ApiResponse.success(docs));
+    }
+
+    /**
+     * 获取文档统计信息
+     * 
+     * GET /api/documents/stats?knowledgeBaseId=xxx
+     */
+    @GetMapping("/stats")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getStats(
+            @RequestParam UUID knowledgeBaseId,
+            @AuthenticationPrincipal User user) {
+
+        if (!permissionService.hasAccess(knowledgeBaseId, user.getId())) {
+            throw new RuntimeException("无权访问该知识库");
+        }
+
+        Map<String, Object> stats = documentService.getStats(knowledgeBaseId);
+        return ResponseEntity.ok(ApiResponse.success(stats));
+    }
 }

@@ -89,16 +89,16 @@
 
     <!-- 操作栏 -->
     <div class="action-bar" v-if="selectedKbId">
-      <el-button 
-        type="primary" 
+      <el-button
+        type="primary"
         @click="showUploadDialog = true"
       >
         <el-icon><Upload /></el-icon>
         上传文档
       </el-button>
-      <el-button 
-        v-if="selectedDocs.length > 0" 
-        type="danger" 
+      <el-button
+        v-if="selectedDocs.length > 0"
+        type="danger"
         @click="batchDelete"
       >
         <el-icon><Delete /></el-icon>
@@ -108,14 +108,14 @@
 
     <!-- 文档列表 -->
     <el-card v-if="selectedKbId" class="doc-list-card">
-      <el-table 
-        :data="filteredDocuments" 
+      <el-table
+        :data="filteredDocuments"
         v-loading="loading"
         @selection-change="handleSelectionChange"
         style="width: 100%"
       >
         <el-table-column type="selection" width="40" />
-        
+
         <el-table-column label="文件名" min-width="250">
           <template #default="{ row }">
             <div class="file-name" @click="previewDoc(row)">
@@ -149,7 +149,7 @@
 
         <el-table-column prop="status" label="状态" width="100">
           <template #default="{ row }">
-            <el-tag 
+            <el-tag
               :type="getStatusType(row.status)"
               size="small"
             >
@@ -166,25 +166,25 @@
 
         <el-table-column label="操作" width="180" fixed="right">
           <template #default="{ row }">
-            <el-button 
-              type="primary" 
-              size="small" 
+            <el-button
+              type="primary"
+              size="small"
               text
               @click="previewDoc(row)"
             >
               预览
             </el-button>
-            <el-button 
-              type="info" 
-              size="small" 
+            <el-button
+              type="info"
+              size="small"
               text
               @click="viewChunks(row)"
             >
               切片
             </el-button>
-            <el-button 
-              type="danger" 
-              size="small" 
+            <el-button
+              type="danger"
+              size="small"
               text
               @click="deleteDoc(row)"
             >
@@ -195,7 +195,7 @@
       </el-table>
 
       <!-- 空状态 -->
-      <el-empty 
+      <el-empty
         v-if="filteredDocuments.length === 0 && !loading"
         :description="searchText ? '没有找到匹配的文档' : '暂无文档'"
       >
@@ -206,7 +206,7 @@
     </el-card>
 
     <!-- 空知识库选择 -->
-    <el-empty 
+    <el-empty
       v-else-if="!loading && !selectedKbId"
       description="请先选择一个知识库"
     >
@@ -216,9 +216,9 @@
     </el-empty>
 
     <!-- 上传对话框 -->
-    <el-dialog 
-      v-model="showUploadDialog" 
-      title="上传文档" 
+    <el-dialog
+      v-model="showUploadDialog"
+      title="上传文档"
       width="500px"
       :close-on-click-modal="false"
     >
@@ -230,7 +230,7 @@
       >
         PDF、Word、Excel、Markdown、TXT，单文件最大 100MB
       </el-alert>
-      
+
       <el-upload
         class="upload-dialog"
         drag
@@ -246,12 +246,12 @@
           拖拽文件到此处，或<em>点击上传</em>
         </div>
       </el-upload>
-      
+
       <template #footer>
         <el-button @click="showUploadDialog = false">取消</el-button>
-        <el-button 
-          type="primary" 
-          @click="uploadFiles" 
+        <el-button
+          type="primary"
+          @click="uploadFiles"
           :loading="uploading"
           :disabled="fileList.length === 0"
         >
@@ -261,17 +261,17 @@
     </el-dialog>
 
     <!-- 切片查看对话框 -->
-    <el-dialog 
-      v-model="showChunksDialog" 
-      title="文档切片" 
+    <el-dialog
+      v-model="showChunksDialog"
+      title="文档切片"
       width="700px"
     >
       <div v-if="chunksLoading" v-loading="true" style="height: 200px"></div>
       <el-empty v-else-if="chunks.length === 0" description="暂无切片" />
       <div v-else class="chunks-list">
-        <div 
-          v-for="(chunk, index) in chunks" 
-          :key="index" 
+        <div
+          v-for="(chunk, index) in chunks"
+          :key="index"
           class="chunk-item"
         >
           <div class="chunk-header">
@@ -298,9 +298,9 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { 
-  UploadFilled, Document, Upload, Delete, Search, 
-  ArrowLeft, Folder, Grid, CircleCheck, Loading 
+import {
+  UploadFilled, Document, Upload, Delete, Search,
+  ArrowLeft, Folder, Grid, CircleCheck, Loading
 } from '@element-plus/icons-vue'
 import { knowledgeApi, documentApi } from '../api'
 import DocumentPreview from '../components/DocumentPreview.vue'
@@ -347,20 +347,20 @@ const previewDocData = ref<any>(null)
 // 过滤后的文档列表
 const filteredDocuments = computed(() => {
   let result = documents.value
-  
+
   // 按类型筛选
   if (filterType.value) {
     result = result.filter(doc => doc.fileType === filterType.value)
   }
-  
+
   // 按搜索文本筛选
   if (searchText.value) {
     const keyword = searchText.value.toLowerCase()
-    result = result.filter(doc => 
+    result = result.filter(doc =>
       doc.fileName?.toLowerCase().includes(keyword)
     )
   }
-  
+
   return result
 })
 
@@ -368,12 +368,12 @@ const filteredDocuments = computed(() => {
 onMounted(async () => {
   // 优先从路由参数获取
   let kbId = route.params.id as string
-  
+
   // 其次从 query 参数获取
   if (!kbId) {
     kbId = route.query.kbId as string
   }
-  
+
   if (kbId) {
     selectedKbId.value = kbId
     // 获取知识库名称
@@ -404,7 +404,7 @@ const selectKnowledgeBase = (kb: any) => {
 // 加载文档列表
 const loadDocuments = async () => {
   if (!selectedKbId.value) return
-  
+
   loading.value = true
   try {
     documents.value = await documentApi.list(selectedKbId.value)
@@ -418,14 +418,14 @@ const loadDocuments = async () => {
 // 加载统计信息
 const loadStats = async () => {
   if (!selectedKbId.value) return
-  
+
   try {
-    const docs = await documentApi.list(selectedKbId.value)
+    const statsData = await documentApi.getStats(selectedKbId.value)
     stats.value = {
-      documentCount: docs.length,
-      chunkCount: docs.reduce((sum, doc) => sum + (doc.chunkCount || 0), 0),
-      completedCount: docs.filter(d => d.status === 'COMPLETED').length,
-      processingCount: docs.filter(d => d.status === 'PROCESSING' || d.status === 'PENDING').length
+      documentCount: statsData.total || 0,
+      chunkCount: 0, // 暂不统计
+      completedCount: statsData.indexed || 0,
+      processingCount: statsData.processing || 0
     }
   } catch (error: any) {
     console.error('获取统计失败', error)
@@ -438,8 +438,22 @@ const handleFilterChange = () => {
 }
 
 // 搜索
-const handleSearch = () => {
-  // 使用 computed 属性自动过滤
+const handleSearch = async () => {
+  if (!selectedKbId.value) return
+
+  if (!searchText.value) {
+    loadDocuments()
+    return
+  }
+
+  loading.value = true
+  try {
+    documents.value = await documentApi.search(selectedKbId.value, searchText.value)
+  } catch (error: any) {
+    ElMessage.error(error.message || '搜索失败')
+  } finally {
+    loading.value = false
+  }
 }
 
 // 文件选择
@@ -476,7 +490,7 @@ const uploadFiles = async () => {
   uploading.value = false
   showUploadDialog.value = false
   fileList.value = []
-  
+
   if (successCount > 0) {
     ElMessage.success(`上传成功 ${successCount} 个文件`)
     loadDocuments()
@@ -517,7 +531,7 @@ const deleteDoc = async (doc: any) => {
       '删除确认',
       { confirmButtonText: '确定', cancelButtonText: '取消', type: 'warning' }
     )
-    
+
     await documentApi.delete(doc.id)
     ElMessage.success('删除成功')
     loadDocuments()
@@ -542,7 +556,7 @@ const batchDelete = async () => {
       '批量删除确认',
       { confirmButtonText: '确定', cancelButtonText: '取消', type: 'warning' }
     )
-    
+
     await documentApi.batchDelete(selectedDocs.value.map((d: any) => d.id))
     ElMessage.success('批量删除成功')
     selectedDocs.value = []
