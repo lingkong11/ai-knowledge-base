@@ -26,7 +26,8 @@ export const useUserStore = defineStore('user', () => {
   const refreshToken = ref<string | null>(null)
 
   // ─── Getters ─────────────────────────────────────────────────
-  const isLoggedIn = computed(() => !!accessToken.value && !!user.value)
+  const isAuthenticated = computed(() => !!accessToken.value && !!user.value)
+  const isLoggedIn = computed(() => isAuthenticated.value) // alias
   const isAdmin = computed(() => user.value?.role === 'ADMIN')
   const username = computed(() => user.value?.username || '')
   const userId = computed(() => user.value?.id || '')

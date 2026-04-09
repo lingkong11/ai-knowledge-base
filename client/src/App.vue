@@ -1,5 +1,9 @@
 <template>
-  <el-container class="app-container">
+  <!-- 未登录：显示登录页 -->
+  <LoginView v-if="!userStore.isAuthenticated" />
+  
+  <!-- 已登录：显示主应用布局 -->
+  <el-container v-else class="app-container">
     <!-- 侧边栏 -->
     <el-aside width="240px" class="sidebar">
       <div class="logo">
@@ -115,6 +119,7 @@ import { ElMessage } from 'element-plus'
 import { UserFilled, ArrowDown, User, SwitchButton, Tools } from '@element-plus/icons-vue'
 import { useUserStore } from './stores/user'
 import { knowledgeApi } from './api'
+import LoginView from './views/LoginView.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -136,7 +141,7 @@ async function handleUserCommand(command: string) {
   if (command === 'logout') {
     await userStore.logout()
     ElMessage.success('已退出登录')
-    router.push('/login')
+    // 不需要手动跳转，模板会根据 isAuthenticated 自动切换到登录页
   } else if (command === 'profile') {
     ElMessage.info('个人信息功能开发中...')
   }

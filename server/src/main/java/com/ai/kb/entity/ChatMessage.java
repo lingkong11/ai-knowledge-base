@@ -26,7 +26,7 @@ public class ChatMessage {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
     
-    @Column(columnDefinition = "jsonb")
+    @Column(columnDefinition = "TEXT")
     private String sources; // 引用的文档来源（JSON数组）
     
     @Column(name = "created_at")
