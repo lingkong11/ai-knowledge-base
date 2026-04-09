@@ -1,6 +1,8 @@
 <template>
-  <!-- 未登录：显示登录页 -->
-  <LoginView v-if="!isAppReady || !userStore.isAuthenticated" />
+  <!-- 未登录：显示登录页（全屏） -->
+  <div v-if="!userStore.isAuthenticated" class="login-page-wrapper">
+    <LoginView />
+  </div>
   
   <!-- 已登录：显示主应用布局 -->
   <el-container v-else class="app-container">
@@ -71,7 +73,7 @@
       </div>
     </el-aside>
 
-    <!-- 主内容区 -->
+    <!-- 主内容区（包含 router-view） -->
     <el-container>
       <el-header class="header">
         <div class="header-title">{{ pageTitle }}</div>
@@ -113,7 +115,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { UserFilled, ArrowDown, User, SwitchButton, Tools } from '@element-plus/icons-vue'
@@ -124,17 +126,6 @@ import LoginView from './views/LoginView.vue'
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
-
-// 标记 App 是否已完成初始化（解决响应式时序问题）
-const isAppReady = ref(false)
-
-// 组件挂载后标记就绪
-onMounted(() => {
-  // 延迟一下确保响应式系统完全激活
-  setTimeout(() => {
-    isAppReady.value = true
-  }, 0)
-})
 
 const activeMenu = computed(() => route.path)
 const pageTitle = computed(() => {
@@ -152,7 +143,6 @@ async function handleUserCommand(command: string) {
   if (command === 'logout') {
     await userStore.logout()
     ElMessage.success('已退出登录')
-    // 不需要手动跳转，模板会根据 isAuthenticated 自动切换到登录页
   } else if (command === 'profile') {
     ElMessage.info('个人信息功能开发中...')
   }
@@ -190,6 +180,12 @@ const createKnowledgeBase = async () => {
 </script>
 
 <style scoped>
+/* 登录页全屏遮罩 */
+.login-page-wrapper {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
 .app-container {
   height: 100vh;
 }

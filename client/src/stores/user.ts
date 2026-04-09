@@ -150,6 +150,7 @@ export const useUserStore = defineStore('user', () => {
     accessToken,
     refreshToken,
     // Getters
+    isAuthenticated,
     isLoggedIn,
     isAdmin,
     username,
