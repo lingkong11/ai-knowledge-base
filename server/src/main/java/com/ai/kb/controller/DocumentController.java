@@ -183,7 +183,7 @@ public class DocumentController {
         
         return ResponseEntity.ok()
                 .header("Content-Type", contentType)
-                .header("Content-Disposition", "inline; filename=\"" + doc.getTitle() + "\"")
+                .header("Content-Disposition", "inline; filename=\"" + doc.getFileName() + "\"")
                 .body(content);
     }
 

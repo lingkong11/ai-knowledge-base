@@ -16,10 +16,13 @@ public class ChatSession {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
-    
+
+    @Column(name = "user_id", nullable = false)
+    private UUID userId;
+
     @Column(name = "knowledge_base_id", nullable = false)
     private UUID knowledgeBaseId;
-    
+
     private String title;
     
     @Column(name = "message_count")

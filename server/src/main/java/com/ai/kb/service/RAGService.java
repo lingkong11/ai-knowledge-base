@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ai.kb.entity.ChatMessage;
 import com.ai.kb.entity.ChatSession;
+import com.ai.kb.entity.ChatStatistics;
 import com.ai.kb.repository.ChatMessageRepository;
 import com.ai.kb.repository.ChatSessionRepository;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +33,7 @@ public class RAGService {
     private final ChatSessionRepository sessionRepository;
     private final ChatMessageRepository messageRepository;
     private final EmbeddingService embeddingService;
+    private final StatisticsService statisticsService;
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
 
@@ -61,10 +63,12 @@ public class RAGService {
 
     public RAGService(ChatSessionRepository sessionRepository,
                       ChatMessageRepository messageRepository,
-                      EmbeddingService embeddingService) {
+                      EmbeddingService embeddingService,
+                      StatisticsService statisticsService) {
         this.sessionRepository = sessionRepository;
         this.messageRepository = messageRepository;
         this.embeddingService = embeddingService;
+        this.statisticsService = statisticsService;
         this.restTemplate = new RestTemplate();
         this.objectMapper = new ObjectMapper();
     }
@@ -229,10 +233,44 @@ public class RAGService {
         session.setUpdatedAt(LocalDateTime.now());
         sessionRepository.save(session);
 
+        // 8. Record statistics
+        recordStatistics(session, question, answer, searchResults);
+
         log.info("[timestamp:{}] [stage:Service] [task:knowledge-qa] [action:complete] - session:{} answer length:{} source count:{}",
             System.currentTimeMillis(), sessionId, answer.length(), searchResults.size());
 
         return assistantMessage;
+    }
+
+    /**
+     * Record chat statistics
+     */
+    private void recordStatistics(ChatSession session, String question, String answer, 
+                                  List<Map<String, Object>> sources) {
+        try {
+            ChatStatistics stats = new ChatStatistics();
+            stats.setUserId(session.getUserId());
+            stats.setKnowledgeBaseId(session.getKnowledgeBaseId());
+            stats.setQuestion(question);
+            stats.setAnswer(answer);
+            stats.setIsAnswered(!sources.isEmpty());
+            
+            // Extract document IDs from sources
+            List<String> docIds = sources.stream()
+                .map(s -> (String) s.get("documentId"))
+                .distinct()
+                .toList();
+            stats.setSourceDocumentIds(objectMapper.writeValueAsString(docIds));
+            
+            statisticsService.recordChat(stats);
+            
+            log.info("[timestamp:{}] [stage:Service] [task:statistics] [action:record] - kb:{} question:{}",
+                System.currentTimeMillis(), session.getKnowledgeBaseId(), 
+                question.substring(0, Math.min(30, question.length())));
+        } catch (Exception e) {
+            log.warn("[timestamp:{}] [stage:Service] [task:statistics] [action:failed] - error:{}",
+                System.currentTimeMillis(), e.getMessage());
+        }
     }
 
     /**
