@@ -300,8 +300,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { 
   UploadFilled, Document, Upload, Delete, Search, 
@@ -310,9 +310,9 @@ import {
 import { knowledgeApi, documentApi } from '../api'
 
 const router = useRouter()
+const route = useRoute()
 
 // State
-const knowledgeBases = ref<any[]>([])
 const selectedKbId = ref<string>('')
 const selectedKbName = ref<string>('')
 const documents = ref<any[]>([])
@@ -370,16 +370,25 @@ const filteredDocuments = computed(() => {
   return result
 })
 
-// 获取知识库列表
+// 获取知识库信息 + 加载文档列表
 onMounted(async () => {
-  try {
-    knowledgeBases.value = await knowledgeApi.list()
-    // 如果只有一个知识库，自动选中
-    if (knowledgeBases.value.length === 1) {
-      selectKnowledgeBase(knowledgeBases.value[0])
+  // 从路由参数获取知识库ID
+  const kbId = route.params.id as string
+  if (kbId) {
+    selectedKbId.value = kbId
+    // 获取知识库名称
+    try {
+      const kbList = await knowledgeApi.list()
+      const kb = kbList.find((k: any) => k.id === kbId)
+      if (kb) {
+        selectedKbName.value = kb.name
+      }
+    } catch (error: any) {
+      console.error('获取知识库信息失败', error)
     }
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取知识库列表失败')
+    // 加载文档
+    loadDocuments()
+    loadStats()
   }
 })
 

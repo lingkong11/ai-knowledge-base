@@ -410,7 +410,7 @@ async function revokePerm(userId: string) {
 // ─── 工具 ──────────────────────────────────────────────────────
 function selectKnowledgeBase(kb: any) {
   store.setCurrentKnowledgeBase(kb)
-  router.push({ path: '/documents', query: { kbId: kb.id } })
+  router.push(`/knowledge/${kb.id}`)
 }
 function permissionLabel(level: string) {
   return { OWNER: '属主', EDITOR: '编辑', VIEWER: '查看' }[level] || level
