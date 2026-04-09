@@ -3,16 +3,21 @@
     <!-- 用户信息卡片 -->
     <el-card class="user-card" shadow="hover">
       <template #header>
-        <span>当前用户</span>
+        <span>个人信息</span>
+        <el-button v-if="!isEditing" type="primary" size="small" @click="startEdit">编辑</el-button>
+        <el-button v-else type="success" size="small" @click="saveProfile" :loading="saving">保存</el-button>
+        <el-button v-if="isEditing" size="small" @click="cancelEdit">取消</el-button>
       </template>
-      <div class="user-info" v-if="userStore.user">
+      <div class="user-info" v-if="userStore.user || profile">
         <div class="user-row">
           <span class="label">用户名：</span>
-          <span class="value">{{ userStore.user.username }}</span>
+          <el-input v-if="isEditing" v-model="profileForm.username" style="width: 200px" />
+          <span v-else class="value">{{ profile?.username || userStore.user?.username }}</span>
         </div>
         <div class="user-row">
           <span class="label">邮箱：</span>
-          <span class="value">{{ userStore.user.email }}</span>
+          <el-input v-if="isEditing" v-model="profileForm.email" style="width: 200px" />
+          <span v-else class="value">{{ profile?.email || userStore.user?.email }}</span>
         </div>
         <div class="user-row">
           <span class="label">角色：</span>
@@ -21,13 +26,34 @@
           </el-tag>
         </div>
         <div class="user-row">
-          <span class="label">Token状态：</span>
-          <el-tag type="success" size="small">已登录</el-tag>
+          <span class="label">注册时间：</span>
+          <span class="value">{{ formatDate(profile?.createdAt) }}</span>
         </div>
       </div>
       <div v-else>
-        <el-empty description="未登录" />
+        <el-skeleton :rows="3" animated />
       </div>
+    </el-card>
+
+    <!-- 修改密码卡片 -->
+    <el-card class="password-card" shadow="hover">
+      <template #header>
+        <span>修改密码</span>
+      </template>
+      <el-form :model="passwordForm" label-width="120px" style="max-width: 400px">
+        <el-form-item label="旧密码">
+          <el-input v-model="passwordForm.oldPassword" type="password" show-password placeholder="请输入旧密码" />
+        </el-form-item>
+        <el-form-item label="新密码">
+          <el-input v-model="passwordForm.newPassword" type="password" show-password placeholder="请输入新密码（至少6位）" />
+        </el-form-item>
+        <el-form-item label="确认新密码">
+          <el-input v-model="passwordForm.confirmPassword" type="password" show-password placeholder="请再次输入新密码" />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" @click="changePassword" :loading="changingPassword">修改密码</el-button>
+        </el-form-item>
+      </el-form>
     </el-card>
 
     <!-- API 配置 -->
@@ -113,9 +139,27 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
+import { profileApi } from '@/api'
 
 const userStore = useUserStore()
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
+
+// 个人信息相关
+const profile = ref<any>(null)
+const isEditing = ref(false)
+const saving = ref(false)
+const profileForm = reactive({
+  username: '',
+  email: ''
+})
+
+// 密码修改相关
+const changingPassword = ref(false)
+const passwordForm = reactive({
+  oldPassword: '',
+  newPassword: '',
+  confirmPassword: ''
+})
 
 const DEFAULT_SETTINGS = {
   embeddingApiUrl: 'https://api.openai.com/v1/embeddings',
@@ -129,6 +173,97 @@ const DEFAULT_SETTINGS = {
 }
 
 const settings = reactive({ ...DEFAULT_SETTINGS })
+
+// 加载个人信息
+async function loadProfile() {
+  try {
+    const res: any = await profileApi.getProfile()
+    profile.value = res.data
+    profileForm.username = profile.value.username
+    profileForm.email = profile.value.email
+  } catch (error: any) {
+    console.error('加载个人信息失败:', error)
+  }
+}
+
+// 开始编辑
+function startEdit() {
+  profileForm.username = profile.value?.username || userStore.user?.username || ''
+  profileForm.email = profile.value?.email || userStore.user?.email || ''
+  isEditing.value = true
+}
+
+// 取消编辑
+function cancelEdit() {
+  isEditing.value = false
+}
+
+// 保存个人信息
+async function saveProfile() {
+  if (!profileForm.username.trim()) {
+    ElMessage.warning('用户名不能为空')
+    return
+  }
+
+  saving.value = true
+  try {
+    await profileApi.updateProfile({
+      username: profileForm.username,
+      email: profileForm.email
+    })
+    ElMessage.success('个人信息已更新')
+    await loadProfile()
+    isEditing.value = false
+
+    // 更新 store 中的用户信息
+    if (userStore.user) {
+      userStore.user.username = profileForm.username
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '更新失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+// 修改密码
+async function changePassword() {
+  if (!passwordForm.oldPassword) {
+    ElMessage.warning('请输入旧密码')
+    return
+  }
+  if (!passwordForm.newPassword || passwordForm.newPassword.length < 6) {
+    ElMessage.warning('新密码长度不能少于6位')
+    return
+  }
+  if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+    ElMessage.warning('两次输入的新密码不一致')
+    return
+  }
+
+  changingPassword.value = true
+  try {
+    await profileApi.changePassword({
+      oldPassword: passwordForm.oldPassword,
+      newPassword: passwordForm.newPassword
+    })
+    ElMessage.success('密码修改成功')
+    passwordForm.oldPassword = ''
+    passwordForm.newPassword = ''
+    passwordForm.confirmPassword = ''
+  } catch (error: any) {
+    ElMessage.error(error.message || '密码修改失败')
+  } finally {
+    changingPassword.value = false
+  }
+}
+
+// 格式化日期
+function formatDate(dateStr: string): string {
+  if (!dateStr) return '-'
+  const date = new Date(dateStr)
+  return date.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+}
 
 function loadSettings() {
   try {
@@ -152,6 +287,7 @@ function resetSettings() {
 
 onMounted(() => {
   loadSettings()
+  loadProfile()
 })
 </script>
 
@@ -164,6 +300,7 @@ onMounted(() => {
 }
 
 .user-card .user-info,
+.password-card .form-info,
 .info-card .sys-info {
   display: flex;
   flex-direction: column;

@@ -311,6 +311,25 @@ export const exportApi = {
 }
 
 // ═══════════════════════════════════════════════════════════════════
+// 个人信息 API
+// ═══════════════════════════════════════════════════════════════════
+export const profileApi = {
+  /** 获取当前用户信息 */
+  getProfile: () => api.get('/profile'),
+
+  /** 更新个人信息 */
+  updateProfile: (data: { username?: string; email?: string }) =>
+    api.put('/profile', data),
+
+  /** 修改密码 */
+  changePassword: (data: { oldPassword: string; newPassword: string }) =>
+    api.put('/profile/password', data),
+
+  /** 获取用户统计 */
+  getStats: () => api.get('/profile/stats')
+}
+
+// ═══════════════════════════════════════════════════════════════════
 // 推荐 API
 // ═══════════════════════════════════════════════════════════════════
 export const recommendationApi = {
