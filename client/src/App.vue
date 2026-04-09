@@ -22,10 +22,7 @@
           <el-icon><Folder /></el-icon>
           <span>知识库管理</span>
         </el-menu-item>
-        <el-menu-item index="/documents">
-          <el-icon><Document /></el-icon>
-          <span>文档管理</span>
-        </el-menu-item>
+        
         <el-menu-item index="/chat">
           <el-icon><ChatDotRound /></el-icon>
           <span>智能问答</span>
