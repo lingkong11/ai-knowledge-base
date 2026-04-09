@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 import java.util.Map;
@@ -186,5 +187,90 @@ public class RAGController {
 
         ChatMessage response = ragService.query(sessionId, question);
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    /**
+     * 流式知识问答（SSE）
+     * 
+     * POST /api/chat/stream-query
+     * Body: { "sessionId": "xxx", "question": "问题内容" }
+     * 
+     * 返回SSE流：
+     * - event: start - 开始
+     * - event: chunk - 逐字返回内容
+     * - event: sources - 返回来源文档
+     * - event: done - 完成
+     */
+    @PostMapping("/stream-query")
+    public ResponseEntity<Void> streamQuery(
+            @RequestBody Map<String, String> request,
+            @AuthenticationPrincipal User user,
+            SseEmitter emitter) {
+
+        UUID sessionId = UUID.fromString(request.get("sessionId"));
+        String question = request.get("question");
+
+        if (question == null || question.trim().isEmpty()) {
+            throw new IllegalArgumentException("问题不能为空");
+        }
+
+        // 校验会话权限
+        ChatSession session = ragService.getSessionById(sessionId);
+        if (session == null) {
+            throw new RuntimeException("会话不存在");
+        }
+
+        if (!permissionService.hasAccess(session.getKnowledgeBaseId(), user.getId())) {
+            throw new RuntimeException("无权访问该知识库");
+        }
+
+        log.info("[Chat Controller] POST /api/chat/stream-query - user:{}, session:{}",
+                user.getUsername(), sessionId);
+
+        // 流式处理
+        ragService.streamQuery(sessionId, question, new RAGService.StreamCallback() {
+            @Override
+            public void onChunk(String chunk) {
+                try {
+                    emitter.send(SseEmitter.event().name("chunk").data(chunk));
+                } catch (Exception e) {
+                    log.warn("[SSE] 发送chunk失败: {}", e.getMessage());
+                }
+            }
+
+            @Override
+            public void onSources(List<Map<String, Object>> sources) {
+                try {
+                    String sourcesJson = "{\"sources\":" + sources.size() + "}";
+                    emitter.send(SseEmitter.event().name("sources").data(sourcesJson));
+                } catch (Exception e) {
+                    log.warn("[SSE] 发送sources失败: {}", e.getMessage());
+                }
+            }
+
+            @Override
+            public void onComplete(String fullAnswer) {
+                try {
+                    emitter.send(SseEmitter.event().name("done").data(fullAnswer));
+                    emitter.complete();
+                } catch (Exception e) {
+                    log.error("[SSE] 完成时失败: {}", e.getMessage());
+                    emitter.completeWithError(e);
+                }
+            }
+
+            @Override
+            public void onError(String error) {
+                try {
+                    emitter.send(SseEmitter.event().name("error").data(error));
+                    emitter.complete();
+                } catch (Exception e) {
+                    log.error("[SSE] 发送错误失败: {}", e.getMessage());
+                    emitter.completeWithError(new RuntimeException(error));
+                }
+            }
+        });
+
+        return ResponseEntity.ok().build();
     }
 }

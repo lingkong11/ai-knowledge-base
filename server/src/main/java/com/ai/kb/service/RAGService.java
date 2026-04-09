@@ -69,6 +69,122 @@ public class RAGService {
         this.objectMapper = new ObjectMapper();
     }
 
+    // ═══════════════════════════════════════════════════════════════════
+    // Stream Callback Interface
+    // ═══════════════════════════════════════════════════════════════════
+    
+    /**
+     * 流式回调接口
+     */
+    public interface StreamCallback {
+        void onChunk(String chunk);
+        void onSources(List<Map<String, Object>> sources);
+        void onComplete(String fullAnswer);
+        void onError(String error);
+    }
+
+    /**
+     * 流式知识问答
+     */
+    public void streamQuery(UUID sessionId, String question, StreamCallback callback) {
+        ChatSession session = sessionRepository.findById(sessionId)
+            .orElseThrow(() -> new RuntimeException("Session not found: " + sessionId));
+
+        log.info("[SSE] streamQuery start - session:{} question:{}", 
+            sessionId, question.substring(0, Math.min(50, question.length())));
+
+        try {
+            // 1. 向量检索
+            List<Map<String, Object>> searchResults = embeddingService.search(
+                session.getKnowledgeBaseId(), question, topK);
+
+            // 2. 返回来源
+            callback.onSources(searchResults);
+
+            // 3. 构建上下文
+            String context = buildContext(searchResults);
+
+            // 4. 构建 Prompt
+            String prompt = buildPrompt(question, context);
+
+            // 5. 流式调用 LLM（逐字返回）
+            String fullAnswer = streamGenerateAnswer(prompt, callback);
+
+            // 6. 完成
+            callback.onComplete(fullAnswer);
+
+        } catch (Exception e) {
+            log.error("[SSE] streamQuery error: {}", e.getMessage());
+            callback.onError(e.getMessage());
+        }
+    }
+
+    /**
+     * 流式生成答案（逐字返回）
+     */
+    private String streamGenerateAnswer(String prompt, StreamCallback callback) {
+        // 如果没有配置 API Key，返回模拟流式输出
+        if (llmApiKey == null || llmApiKey.isEmpty()) {
+            String demoAnswer = "您好！我是 AI 知识库助手。\n\n" +
+                "我已收到您的问题，正在从知识库中检索相关内容...\n\n" +
+                "【提示】请在设置页面配置 LLM API Key 以启用真正的 AI 问答功能。\n" +
+                "支持的 provider：deepseek、openai、anthropic 等。";
+            
+            // 模拟流式输出
+            StringBuilder fullAnswer = new StringBuilder();
+            for (int i = 0; i < demoAnswer.length(); i++) {
+                String chunk = String.valueOf(demoAnswer.charAt(i));
+                fullAnswer.append(chunk);
+                callback.onChunk(chunk);
+                try {
+                    Thread.sleep(30); // 模拟打字效果
+                } catch (InterruptedException e) {
+                    break;
+                }
+            }
+            return fullAnswer.toString();
+        }
+
+        // 实际调用 LLM API
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.setBearerAuth(llmApiKey);
+
+            Map<String, Object> requestBody = new HashMap<>();
+            requestBody.put("model", llmModel);
+            requestBody.put("messages", List.of(
+                Map.of("role", "system", "content", "You are a helpful AI assistant."),
+                Map.of("role", "user", "content", prompt)
+            ));
+            requestBody.put("temperature", temperature);
+            requestBody.put("max_tokens", maxTokens);
+            // 启用流式
+            requestBody.put("stream", true);
+
+            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
+
+            // 使用 RestTemplate 的 exchange 方法（不支持流式，需要用 WebClient）
+            // 这里简化处理：调用非流式 API 然后模拟流式输出
+            // 生产环境建议使用 WebClient
+
+            // 暂时使用同步调用 + 模拟流式
+            String answer = generateAnswer(prompt);
+            StringBuilder fullAnswer = new StringBuilder();
+            for (int i = 0; i < answer.length(); i++) {
+                String chunk = String.valueOf(answer.charAt(i));
+                fullAnswer.append(chunk);
+                callback.onChunk(chunk);
+            }
+            return fullAnswer.toString();
+
+        } catch (Exception e) {
+            log.error("[SSE] LLM 调用失败: {}", e.getMessage());
+            callback.onChunk("[LLM 调用失败: " + e.getMessage() + "]");
+            return "[LLM 调用失败: " + e.getMessage() + "]";
+        }
+    }
+
     /**
      * Knowledge Q&A
      */
