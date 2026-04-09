@@ -13,6 +13,9 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -183,8 +186,17 @@ public class DocumentController {
         
         return ResponseEntity.ok()
                 .header("Content-Type", contentType)
-                .header("Content-Disposition", "inline; filename=\"" + doc.getFileName() + "\"")
+                .header("Content-Disposition", buildContentDisposition(doc.getFileName()))
                 .body(content);
+    }
+
+    /**
+     * 构建支持中文文件名的 Content-Disposition 头（RFC 5987）
+     */
+    private String buildContentDisposition(String filename) {
+        String encodedName = URLEncoder.encode(filename, StandardCharsets.UTF_8)
+                .replace("+", "%20");
+        return "inline; filename=\"" + encodedName + "\"; filename*=UTF-8''" + encodedName;
     }
 
     /**

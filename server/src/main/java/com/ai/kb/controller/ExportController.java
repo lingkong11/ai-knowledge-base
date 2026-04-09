@@ -45,7 +45,7 @@ public class ExportController {
         
         response.setContentType(contentType);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, 
-                "attachment; filename=\"" + filename + "\"");
+                "attachment; filename=\"" + filename + "\"; filename*=UTF-8''" + filename);
         response.setContentLength(content.length);
         
         response.getOutputStream().write(content);
@@ -66,12 +66,13 @@ public class ExportController {
         byte[] content = exportService.batchExport(
                 request.getSessionIds(), request.getFormat());
         
-        String filename = "sessions_" + System.currentTimeMillis() + "." + getExtension(request.getFormat());
+        String filename = URLEncoder.encode("sessions_" + System.currentTimeMillis() + "." + getExtension(request.getFormat()), StandardCharsets.UTF_8)
+                .replace("+", "%20");
         String contentType = getContentType(request.getFormat());
         
         response.setContentType(contentType);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, 
-                "attachment; filename=\"" + filename + "\"");
+                "attachment; filename=\"" + filename + "\"; filename*=UTF-8''" + filename);
         response.setContentLength(content.length);
         
         response.getOutputStream().write(content);
