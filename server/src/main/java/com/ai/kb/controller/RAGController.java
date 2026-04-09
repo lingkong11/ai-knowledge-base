@@ -16,6 +16,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.ArrayList;
 
 /**
  * RAG 问答控制器
@@ -266,6 +267,90 @@ public class RAGController {
                     emitter.complete();
                 } catch (Exception e) {
                     log.error("[SSE] 发送错误失败: {}", e.getMessage());
+                    emitter.completeWithError(new RuntimeException(error));
+                }
+            }
+        });
+
+        return ResponseEntity.ok().build();
+    }
+
+    /**
+     * 多知识库联合问答（SSE 流式）
+     *
+     * POST /api/chat/multi-kb-query
+     * Body: { "knowledgeBaseIds": ["xxx", "yyy"], "question": "问题内容" }
+     */
+    @PostMapping("/multi-kb-query")
+    public ResponseEntity<Void> multiKbQuery(
+            @RequestBody Map<String, Object> request,
+            @AuthenticationPrincipal User user,
+            SseEmitter emitter) {
+
+        @SuppressWarnings("unchecked")
+        List<String> kbIdStrs = (List<String>) request.get("knowledgeBaseIds");
+        String question = (String) request.get("question");
+
+        if (kbIdStrs == null || kbIdStrs.isEmpty()) {
+            throw new IllegalArgumentException("请至少选择一个知识库");
+        }
+
+        if (question == null || question.trim().isEmpty()) {
+            throw new IllegalArgumentException("问题不能为空");
+        }
+
+        // 转换并校验权限
+        List<UUID> kbIds = new ArrayList<>();
+        for (String kbIdStr : kbIdStrs) {
+            UUID kbId = UUID.fromString(kbIdStr);
+            if (!permissionService.hasAccess(kbId, user.getId())) {
+                throw new RuntimeException("无权访问知识库: " + kbId);
+            }
+            kbIds.add(kbId);
+        }
+
+        log.info("[Chat Controller] POST /api/chat/multi-kb-query - user:{}, kbs:{}",
+                user.getUsername(), kbIds);
+
+        // 流式处理
+        ragService.streamMultiKbQuery(kbIds, question, new RAGService.StreamCallback() {
+            @Override
+            public void onChunk(String chunk) {
+                try {
+                    emitter.send(SseEmitter.event().name("chunk").data(chunk));
+                } catch (Exception e) {
+                    log.warn("[SSE MultiKB] 发送chunk失败: {}", e.getMessage());
+                }
+            }
+
+            @Override
+            public void onSources(List<Map<String, Object>> sources) {
+                try {
+                    String sourcesJson = "{\"sources\":" + sources.size() + "}";
+                    emitter.send(SseEmitter.event().name("sources").data(sourcesJson));
+                } catch (Exception e) {
+                    log.warn("[SSE MultiKB] 发送sources失败: {}", e.getMessage());
+                }
+            }
+
+            @Override
+            public void onComplete(String fullAnswer) {
+                try {
+                    emitter.send(SseEmitter.event().name("done").data(fullAnswer));
+                    emitter.complete();
+                } catch (Exception e) {
+                    log.error("[SSE MultiKB] 完成时失败: {}", e.getMessage());
+                    emitter.completeWithError(e);
+                }
+            }
+
+            @Override
+            public void onError(String error) {
+                try {
+                    emitter.send(SseEmitter.event().name("error").data(error));
+                    emitter.complete();
+                } catch (Exception e) {
+                    log.error("[SSE MultiKB] 发送错误失败: {}", e.getMessage());
                     emitter.completeWithError(new RuntimeException(error));
                 }
             }

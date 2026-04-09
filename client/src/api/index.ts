@@ -209,7 +209,27 @@ export const chatApi = {
 
   /** 删除会话 */
   deleteSession: (sessionId: string) =>
-    api.delete(`/chat/session/${sessionId}`)
+    api.delete(`/chat/session/${sessionId}`),
+
+  /**
+   * 多知识库联合问答（SSE 流式）
+   * @param knowledgeBaseIds 知识库ID列表
+   * @param question 问题
+   * @returns 返回 SSE 流响应
+   */
+  multiKbQuery: (knowledgeBaseIds: string[], question: string) => {
+    return fetch(
+      `${import.meta.env.VITE_API_BASE_URL || '/api'}/chat/multi-kb-query`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
+        },
+        body: JSON.stringify({ knowledgeBaseIds, question })
+      }
+    )
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════════

@@ -13,10 +13,38 @@
         
         <!-- 知识库选择 -->
         <div class="kb-selector">
-          <el-select 
-            v-model="selectedKbId" 
-            placeholder="选择知识库" 
+          <el-select
+            v-model="selectedKbId"
+            placeholder="选择知识库"
             @change="handleKbChange"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="kb in knowledgeBases"
+              :key="kb.id"
+              :label="kb.name"
+              :value="kb.id"
+            />
+          </el-select>
+        </div>
+
+        <!-- 多知识库模式开关 -->
+        <div class="multi-kb-toggle">
+          <el-switch
+            v-model="isMultiKbMode"
+            active-text="多知识库模式"
+            @change="handleMultiKbModeChange"
+          />
+        </div>
+
+        <!-- 多知识库选择 -->
+        <div v-if="isMultiKbMode" class="multi-kb-selector">
+          <el-select
+            v-model="selectedKbIds"
+            multiple
+            collapse-tags
+            collapse-tags-tooltip
+            placeholder="选择多个知识库"
             style="width: 100%"
           >
             <el-option
@@ -180,6 +208,8 @@ const chatMainRef = ref<HTMLElement | null>(null)
 // State
 const knowledgeBases = ref<any[]>([])
 const selectedKbId = ref<string>('')
+const selectedKbIds = ref<string[]>([])
+const isMultiKbMode = ref(false)
 const sessions = ref<any[]>([])
 const currentSession = ref<any>(null)
 const messages = ref<any[]>([])
@@ -217,6 +247,27 @@ const handleKbChange = async () => {
   currentSession.value = null
   messages.value = []
   await loadSessions()
+}
+
+// 多知识库模式切换
+const handleMultiKbModeChange = (val: boolean) => {
+  if (val) {
+    // 切换到多知识库模式，初始化选择
+    if (selectedKbId.value) {
+      selectedKbIds.value = [selectedKbId.value]
+    }
+    currentSession.value = null
+    messages.value = []
+    sessions.value = []
+  } else {
+    // 切换回单知识库模式
+    selectedKbIds.value = []
+    currentSession.value = null
+    messages.value = []
+    if (selectedKbId.value) {
+      loadSessions()
+    }
+  }
 }
 
 // 创建新会话
@@ -266,18 +317,29 @@ const selectSession = async (session: any) => {
 
 // 发送问题（SSE 流式输出）
 const sendQuestion = async () => {
+  // 多知识库模式检查
+  if (isMultiKbMode.value) {
+    if (selectedKbIds.value.length === 0) {
+      ElMessage.warning('请至少选择一个知识库')
+      return
+    }
+    await sendMultiKbQuestion()
+    return
+  }
+
+  // 单知识库模式检查
   if (!inputQuestion.value.trim() || !currentSession.value || loading.value) return
-  
+
   const question = inputQuestion.value.trim()
   inputQuestion.value = ''
-  
+
   // 添加用户消息
   messages.value.push({
     role: 'USER',
     content: question,
     createdAt: new Date().toISOString()
   })
-  
+
   // 添加 AI 占位消息
   const aiMessage = {
     role: 'ASSISTANT',
@@ -285,10 +347,10 @@ const sendQuestion = async () => {
     createdAt: new Date().toISOString()
   }
   messages.value.push(aiMessage)
-  
+
   loading.value = true
   scrollToBottom()
-  
+
   try {
     // 使用 SSE 流式请求
     const response = await fetch(
@@ -312,33 +374,33 @@ const sendQuestion = async () => {
 
     const reader = response.body?.getReader()
     const decoder = new TextDecoder()
-    
+
     if (!reader) {
       throw new Error('无法读取响应流')
     }
 
     let buffer = ''
-    
+
     while (true) {
       const { done, value } = await reader.read()
-      
+
       if (done) break
-      
+
       buffer += decoder.decode(value, { stream: true })
-      
+
       // 解析 SSE 事件
       const lines = buffer.split('\n')
       buffer = lines.pop() || ''
-      
+
       for (const line of lines) {
         if (line.startsWith('data: ')) {
           const data = line.slice(6)
-          
+
           // 解析 event 和 data
           if (data.startsWith('event:')) {
             continue // 事件行，跳过
           }
-          
+
           // 处理 chunk
           if (data && !data.startsWith('{') && !data.startsWith('[')) {
             aiMessage.content += data
@@ -355,12 +417,97 @@ const sendQuestion = async () => {
         aiMessage.content += data
       }
     }
-    
+
   } catch (error: any) {
     ElMessage.error(error.message || '发送失败')
     // 移除失败的 AI 消息
     messages.value.pop()
     inputQuestion.value = question // 恢复输入
+  } finally {
+    loading.value = false
+  }
+}
+
+// 多知识库问答
+const sendMultiKbQuestion = async () => {
+  if (!inputQuestion.value.trim() || loading.value) return
+
+  const question = inputQuestion.value.trim()
+  inputQuestion.value = ''
+
+  // 添加用户消息
+  messages.value.push({
+    role: 'USER',
+    content: question,
+    createdAt: new Date().toISOString()
+  })
+
+  // 添加 AI 占位消息
+  const aiMessage = {
+    role: 'ASSISTANT',
+    content: '',
+    createdAt: new Date().toISOString()
+  }
+  messages.value.push(aiMessage)
+
+  loading.value = true
+  scrollToBottom()
+
+  try {
+    // 使用多知识库 SSE 流式请求
+    const response = await chatApi.multiKbQuery(selectedKbIds.value, question)
+
+    if (!response.ok) {
+      throw new Error(`请求失败: ${response.status}`)
+    }
+
+    const reader = response.body?.getReader()
+    const decoder = new TextDecoder()
+
+    if (!reader) {
+      throw new Error('无法读取响应流')
+    }
+
+    let buffer = ''
+
+    while (true) {
+      const { done, value } = await reader.read()
+
+      if (done) break
+
+      buffer += decoder.decode(value, { stream: true })
+
+      // 解析 SSE 事件
+      const lines = buffer.split('\n')
+      buffer = lines.pop() || ''
+
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          const data = line.slice(6)
+
+          if (data.startsWith('event:')) {
+            continue
+          }
+
+          if (data && !data.startsWith('{') && !data.startsWith('[')) {
+            aiMessage.content += data
+            scrollToBottom()
+          }
+        }
+      }
+    }
+
+    if (buffer.startsWith('data: ')) {
+      const data = buffer.slice(6)
+      if (data && !data.startsWith('{') && !data.startsWith('[')) {
+        aiMessage.content += data
+      }
+    }
+
+  } catch (error: any) {
+    ElMessage.error(error.message || '发送失败')
+    messages.value.pop()
+    inputQuestion.value = question
   } finally {
     loading.value = false
   }
@@ -456,6 +603,16 @@ onMounted(() => {
 
 .kb-selector {
   padding: 12px 16px;
+  border-bottom: 1px solid #eee;
+}
+
+.multi-kb-toggle {
+  padding: 8px 16px;
+  border-bottom: 1px solid #eee;
+}
+
+.multi-kb-selector {
+  padding: 8px 16px 12px;
   border-bottom: 1px solid #eee;
 }
 

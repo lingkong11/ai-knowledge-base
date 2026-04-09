@@ -303,6 +303,56 @@ public class RAGService {
     }
 
     /**
+     * 多知识库联合问答（流式）
+     */
+    public void streamMultiKbQuery(List<UUID> kbIds, String question, StreamCallback callback) {
+        log.info("[SSE] streamMultiKbQuery start - kbs:{} question:{}",
+            kbIds, question.substring(0, Math.min(50, question.length())));
+
+        try {
+            // 1. 从多个知识库检索
+            List<Map<String, Object>> allResults = new ArrayList<>();
+            for (UUID kbId : kbIds) {
+                List<Map<String, Object>> results = embeddingService.search(kbId, question, topK);
+                // 添加知识库标识
+                for (Map<String, Object> result : results) {
+                    result.put("knowledgeBaseId", kbId);
+                }
+                allResults.addAll(results);
+            }
+
+            // 2. 按相似度排序并取 topK
+            allResults.sort((a, b) -> {
+                Double scoreA = (Double) a.getOrDefault("score", 0.0);
+                Double scoreB = (Double) b.getOrDefault("score", 0.0);
+                return scoreB.compareTo(scoreA);
+            });
+            List<Map<String, Object>> topResults = allResults.stream()
+                .limit(topK)
+                .toList();
+
+            // 3. 返回来源
+            callback.onSources(topResults);
+
+            // 4. 构建上下文
+            String context = buildContext(topResults);
+
+            // 5. 构建 Prompt（添加多知识库标识）
+            String prompt = buildMultiKbPrompt(question, context, kbIds.size());
+
+            // 6. 流式调用 LLM
+            String fullAnswer = streamGenerateAnswer(prompt, callback);
+
+            // 7. 完成
+            callback.onComplete(fullAnswer);
+
+        } catch (Exception e) {
+            log.error("[SSE] streamMultiKbQuery error: {}", e.getMessage());
+            callback.onError(e.getMessage());
+        }
+    }
+
+    /**
      * Build prompt for LLM
      */
     private String buildPrompt(String question, String context) {
@@ -317,6 +367,25 @@ public class RAGService {
             "## User Question:\n%s\n\n" +
             "## Answer:\n",
             context, question
+        );
+    }
+
+    /**
+     * 构建多知识库 Prompt
+     */
+    private String buildMultiKbPrompt(String question, String context, int kbCount) {
+        return String.format(
+            "You are a professional knowledge base assistant. Answer based on documents from %d knowledge bases.\n\n" +
+            "## Requirements:\n" +
+            "1. Only answer based on the documents provided\n" +
+            "2. If no relevant info, clearly tell the user\n" +
+            "3. Be accurate and complete\n" +
+            "4. Use Chinese unless user uses English\n" +
+            "5. When citing sources, indicate which knowledge base they come from\n\n" +
+            "## Document Content:\n%s\n\n" +
+            "## User Question:\n%s\n\n" +
+            "## Answer:\n",
+            kbCount, context, question
         );
     }
 
