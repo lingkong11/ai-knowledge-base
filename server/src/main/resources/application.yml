@@ -6,11 +6,13 @@ spring:
     name: ai-knowledge-base
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/knowledge_base
+    url: jdbc:postgresql://localhost:5432/knowledge_base?stringtype=unspecified
     username: postgres
     # 空密码：本地开发使用 trusted 认证（pg_hba.conf）
     password: ${POSTGRES_PASSWORD:}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      connection-init-sql: SET client_encoding = 'UTF8'
 
   jpa:
     hibernate:
