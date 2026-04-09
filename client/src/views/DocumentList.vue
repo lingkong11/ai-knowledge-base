@@ -1,33 +1,143 @@
 <template>
-  <div class="document-list">
-    <!-- 返回按钮 -->
-    <div class="page-header">
-      <el-button text @click="router.push('/knowledge')">
-        <el-icon><ArrowLeft /></el-icon> 返回知识库列表
+  <div class="documents-page">
+    <!-- 知识库选择器 -->
+    <div class="kb-selector">
+      <el-select 
+        v-model="selectedKbId" 
+        placeholder="请选择知识库"
+        @change="handleKbChange"
+        style="width: 300px"
+      >
+        <el-option
+          v-for="kb in knowledgeBases"
+          :key="kb.id"
+          :label="kb.name"
+          :value="kb.id"
+        />
+      </el-select>
+      <el-button 
+        v-if="selectedKbId" 
+        type="primary" 
+        @click="showUploadDialog = true"
+      >
+        <el-icon><Upload /></el-icon>
+        上传文档
       </el-button>
-      <div class="kb-title" v-if="kb">
-        <el-icon><Folder /></el-icon>
-        <span>{{ kb.name }}</span>
-        <el-tag size="small" type="info">{{ docStore.documents.length }} 个文档</el-tag>
-      </div>
     </div>
 
-    <!-- 上传区域 -->
-    <el-card class="upload-card">
+    <!-- 文档列表 -->
+    <el-card v-if="selectedKbId" class="doc-list-card">
       <template #header>
         <div class="card-header">
-          <span>上传文档</span>
+          <span>文档列表</span>
+          <span class="doc-count">{{ documents.length }} 个文档</span>
         </div>
       </template>
 
+      <el-table 
+        :data="documents" 
+        v-loading="loading"
+        style="width: 100%"
+        @selection-change="handleSelectionChange"
+      >
+        <el-table-column type="selection" width="40" />
+        
+        <el-table-column label="文件名" min-width="200">
+          <template #default="{ row }">
+            <div class="file-name">
+              <el-icon><Document /></el-icon>
+              <span>{{ row.fileName }}</span>
+            </div>
+          </template>
+        </el-table-column>
+
+        <el-table-column prop="fileType" label="类型" width="80">
+          <template #default="{ row }">
+            <el-tag size="small">{{ row.fileType || '-' }}</el-tag>
+          </template>
+        </el-table-column>
+
+        <el-table-column prop="fileSize" label="大小" width="100">
+          <template #default="{ row }">
+            {{ formatFileSize(row.fileSize) }}
+          </template>
+        </el-table-column>
+
+        <el-table-column prop="status" label="状态" width="100">
+          <template #default="{ row }">
+            <el-tag 
+              :type="getStatusType(row.status)"
+              size="small"
+            >
+              {{ getStatusText(row.status) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+
+        <el-table-column prop="createdAt" label="上传时间" width="180">
+          <template #default="{ row }">
+            {{ formatDate(row.createdAt) }}
+          </template>
+        </el-table-column>
+
+        <el-table-column label="操作" width="150" fixed="right">
+          <template #default="{ row }">
+            <el-button 
+              type="primary" 
+              size="small" 
+              text
+              @click="viewChunks(row)"
+            >
+              切片
+            </el-button>
+            <el-button 
+              type="danger" 
+              size="small" 
+              text
+              @click="deleteDoc(row)"
+            >
+              删除
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <!-- 批量操作 -->
+      <div class="batch-actions" v-if="selectedDocs.length > 0">
+        <el-button 
+          type="danger" 
+          size="small"
+          @click="batchDelete"
+        >
+          批量删除 ({{ selectedDocs.length }})
+        </el-button>
+      </div>
+    </el-card>
+
+    <!-- 空状态 -->
+    <el-empty 
+      v-else-if="!loading"
+      description="请先选择一个知识库"
+    >
+      <el-button type="primary" @click="$router.push('/knowledge')">
+        前往知识库列表
+      </el-button>
+    </el-empty>
+
+    <!-- 上传对话框 -->
+    <el-dialog 
+      v-model="showUploadDialog" 
+      title="上传文档" 
+      width="500px"
+    >
       <el-upload
-        class="upload-area"
+        class="upload-dialog"
         drag
         multiple
         :auto-upload="false"
         :on-change="handleFileChange"
         :file-list="fileList"
-        :disabled="uploading"
+        :limit="10"
       >
         <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
         <div class="el-upload__text">
@@ -35,296 +145,311 @@
         </div>
         <template #tip>
           <div class="el-upload__tip">
-            支持 PDF、Word、Excel、Markdown、TXT 等格式，单文件最大 100MB
+            支持 PDF、Word、Excel、Markdown、TXT，单文件最大 100MB
           </div>
         </template>
       </el-upload>
-
-      <div class="upload-actions" v-if="fileList.length > 0">
-        <el-button @click="fileList = []" :disabled="uploading">清空</el-button>
-        <el-button type="primary" @click="uploadFiles" :loading="uploading">
-          {{ uploading ? '上传中...' : `上传 ${fileList.length} 个文件` }}
+      
+      <template #footer>
+        <el-button @click="showUploadDialog = false">取消</el-button>
+        <el-button 
+          type="primary" 
+          @click="uploadFiles" 
+          :loading="uploading"
+          :disabled="fileList.length === 0"
+        >
+          上传
         </el-button>
-      </div>
-    </el-card>
-
-    <!-- 文档列表 -->
-    <el-card class="document-card">
-      <template #header>
-        <div class="card-header">
-          <span>文档列表</span>
-          <el-button type="danger" size="small"
-            :disabled="selectedDocs.length === 0" @click="batchDelete">
-            批量删除 ({{ selectedDocs.length }})
-          </el-button>
-        </div>
       </template>
+    </el-dialog>
 
-      <el-table :data="docStore.documents" style="width: 100%"
-        v-loading="docStore.loading" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="50" />
-        <el-table-column prop="fileName" label="文件名" min-width="200">
-          <template #default="{ row }">
-            <div class="file-name">
-              <el-icon :size="20"><Document /></el-icon>
-              <span>{{ row.fileName }}</span>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column prop="fileType" label="类型" width="80">
-          <template #default="{ row }">
-            <el-tag size="small">{{ row.fileType?.toUpperCase() }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="fileSize" label="大小" width="100">
-          <template #default="{ row }">
-            {{ formatFileSize(row.fileSize) }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="chunkCount" label="切片数" width="90" align="center">
-          <template #default="{ row }">
-            <span v-if="row.status === 'COMPLETED'">{{ row.chunkCount }}</span>
-            <span v-else-if="row.status === 'PROCESSING'" class="processing">处理中...</span>
-            <span v-else-if="row.status === 'FAILED'" class="failed">失败</span>
-            <span v-else class="pending">等待中</span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="status" label="状态" width="100">
-          <template #default="{ row }">
-            <el-tag :type="getStatusType(row.status)" size="small">
-              {{ getStatusText(row.status) }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="createdAt" label="上传时间" width="160">
-          <template #default="{ row }">
-            {{ formatTime(row.createdAt) }}
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right">
-          <template #default="{ row }">
-            <el-button type="primary" size="small" text @click="viewChunks(row)"
-              v-if="row.status === 'COMPLETED'">预览切片</el-button>
-            <el-button type="danger" size="small" text @click="deleteDoc(row)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <el-empty v-if="!docStore.loading && docStore.documents.length === 0"
-        description="暂无文档，请上传文件" />
-    </el-card>
-
-    <!-- 切片预览对话框 -->
-    <el-dialog v-model="showChunksDialog" title="文档切片预览" width="800px">
-      <div v-if="selectedDoc" class="chunks-preview">
-        <div class="chunks-header">
-          <el-tag>{{ selectedDoc.fileName }}</el-tag>
-          <el-tag type="info">{{ chunks.length }} 个切片</el-tag>
-        </div>
-        <el-scrollbar height="500px">
-          <div v-for="(chunk, idx) in chunks" :key="idx" class="chunk-item">
-            <div class="chunk-index">切片 {{ idx + 1 }}</div>
-            <div class="chunk-content">{{ chunk.content }}</div>
+    <!-- 切片查看对话框 -->
+    <el-dialog 
+      v-model="showChunksDialog" 
+      title="文档切片" 
+      width="700px"
+    >
+      <div v-if="chunksLoading" v-loading="true" style="height: 200px"></div>
+      <el-empty v-else-if="chunks.length === 0" description="暂无切片" />
+      <div v-else class="chunks-list">
+        <div 
+          v-for="(chunk, index) in chunks" 
+          :key="index" 
+          class="chunk-item"
+        >
+          <div class="chunk-header">
+            <span class="chunk-index">切片 {{ index + 1 }}</span>
           </div>
-        </el-scrollbar>
+          <div class="chunk-content">{{ chunk.content }}</div>
+        </div>
       </div>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onUnmounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref, onMounted, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { documentApi, knowledgeApi } from '@/api'
-import { useDocumentStore } from '@/stores'
+import { UploadFilled, Document, Upload } from '@element-plus/icons-vue'
+import { knowledgeApi, documentApi } from '../api'
 
-const route = useRoute()
 const router = useRouter()
-const docStore = useDocumentStore()
 
 // State
-const kb = ref<any>(null)
-const fileList = ref<any[]>([])
-const selectedDocs = ref<any[]>([])
+const knowledgeBases = ref<any[]>([])
+const selectedKbId = ref<string>('')
+const documents = ref<any[]>([])
+const loading = ref(false)
 const uploading = ref(false)
+
+// 批量选择
+const selectedDocs = ref<any[]>([])
+
+// 上传相关
+const showUploadDialog = ref(false)
+const fileList = ref<any[]>([])
+
+// 切片查看
 const showChunksDialog = ref(false)
-const selectedDoc = ref<any>(null)
+const currentDoc = ref<any>(null)
 const chunks = ref<any[]>([])
+const chunksLoading = ref(false)
 
-// Computed
-const kbId = computed(() => route.query.kbId as string)
-
-// Load
-async function loadDocuments() {
-  if (!kbId.value) return
+// 获取知识库列表
+onMounted(async () => {
   try {
-    await docStore.fetchDocuments(kbId.value)
-    kb.value = await knowledgeApi.getById(kbId.value)
-    startPolling()
-  } catch (e: any) {
-    ElMessage.error('加载失败: ' + e.message)
-  }
-}
-
-// Polling
-let pollTimer: ReturnType<typeof setInterval> | null = null
-function startPolling() {
-  if (pollTimer) clearInterval(pollTimer)
-  pollTimer = setInterval(async () => {
-    const hasProcessing = docStore.documents.some((d: any) =>
-      d.status === 'PROCESSING' || d.status === 'PENDING')
-    if (hasProcessing) {
-      await docStore.fetchDocuments(kbId.value)
-    } else if (pollTimer) {
-      clearInterval(pollTimer)
-      pollTimer = null
+    knowledgeBases.value = await knowledgeApi.list()
+    // 如果只有一个知识库，自动选中
+    if (knowledgeBases.value.length === 1) {
+      selectedKbId.value = knowledgeBases.value[0].id
+      loadDocuments()
     }
-  }, 3000)
-}
-
-onUnmounted(() => {
-  if (pollTimer) clearInterval(pollTimer)
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取知识库列表失败')
+  }
 })
 
-// Upload
-function handleFileChange(file: any) {
-  const exists = fileList.value.some(f => f.name === file.name)
-  if (!exists) fileList.value.push(file)
+// 加载文档列表
+const loadDocuments = async () => {
+  if (!selectedKbId.value) return
+  
+  loading.value = true
+  try {
+    documents.value = await documentApi.list(selectedKbId.value)
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取文档列表失败')
+  } finally {
+    loading.value = false
+  }
 }
 
-async function uploadFiles() {
-  if (!kbId.value || fileList.value.length === 0) return
+// 知识库切换
+const handleKbChange = (kbId: string) => {
+  selectedKbId.value = kbId
+  loadDocuments()
+}
+
+// 文件选择
+const handleFileChange = (file: any, files: any[]) => {
+  fileList.value = files
+}
+
+// 上传文件
+const uploadFiles = async () => {
+  if (!selectedKbId.value) {
+    ElMessage.warning('请先选择知识库')
+    return
+  }
+
+  if (fileList.value.length === 0) {
+    ElMessage.warning('请选择要上传的文件')
+    return
+  }
+
   uploading.value = true
-  let success = 0
-  let failed = 0
+  let successCount = 0
+  let failCount = 0
+
   for (const file of fileList.value) {
     try {
-      await docStore.uploadDocument(kbId.value, file.raw)
-      success++
-    } catch {
-      failed++
+      await documentApi.upload(selectedKbId.value, file.raw)
+      successCount++
+    } catch (error: any) {
+      failCount++
+      console.error(`上传失败: ${file.name}`, error)
     }
   }
+
   uploading.value = false
-  if (failed === 0) {
-    ElMessage.success(`上传成功：${success} 个文件`)
-  } else {
-    ElMessage.warning(`成功：${success}，失败：${failed} 个文件`)
-  }
+  showUploadDialog.value = false
   fileList.value = []
-  await docStore.fetchDocuments(kbId.value)
+  
+  if (successCount > 0) {
+    ElMessage.success(`上传成功 ${successCount} 个文件`)
+    loadDocuments()
+  }
+  if (failCount > 0) {
+    ElMessage.error(`上传失败 ${failCount} 个文件`)
+  }
 }
 
-// Selection
-function handleSelectionChange(selection: any[]) {
+// 查看切片
+const viewChunks = async (doc: any) => {
+  currentDoc.value = doc
+  showChunksDialog.value = true
+  chunksLoading.value = true
+  chunks.value = []
+
+  try {
+    chunks.value = await documentApi.getChunks(doc.id)
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取切片失败')
+  } finally {
+    chunksLoading.value = false
+  }
+}
+
+// 删除文档
+const deleteDoc = async (doc: any) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除文档「${doc.fileName}」吗？`,
+      '删除确认',
+      { confirmButtonText: '确定', cancelButtonText: '取消', type: 'warning' }
+    )
+    
+    await documentApi.delete(doc.id)
+    ElMessage.success('删除成功')
+    loadDocuments()
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      ElMessage.error(error.message || '删除失败')
+    }
+  }
+}
+
+// 批量选择
+const handleSelectionChange = (selection: any[]) => {
   selectedDocs.value = selection
 }
 
-// Actions
-async function deleteDoc(doc: any) {
+// 批量删除
+const batchDelete = async () => {
   try {
-    await ElMessageBox.confirm(`确定删除文档「${doc.fileName}」吗？`, '确认', { type: 'warning' })
-    await docStore.deleteDocument(doc.id)
-    ElMessage.success('删除成功')
-  } catch (e: any) { if (e !== 'cancel') ElMessage.error(e.message) }
-}
-
-async function batchDelete() {
-  try {
-    await ElMessageBox.confirm(`确定删除选中的 ${selectedDocs.value.length} 个文档吗？`, '批量删除', { type: 'warning' })
-    for (const doc of selectedDocs.value) {
-      await docStore.deleteDocument(doc.id)
-    }
+    await ElMessageBox.confirm(
+      `确定要删除选中的 ${selectedDocs.value.length} 个文档吗？`,
+      '批量删除确认',
+      { confirmButtonText: '确定', cancelButtonText: '取消', type: 'warning' }
+    )
+    
+    await documentApi.batchDelete(selectedDocs.value.map((d: any) => d.id))
     ElMessage.success('批量删除成功')
     selectedDocs.value = []
-  } catch (e: any) { if (e !== 'cancel') ElMessage.error(e.message) }
+    loadDocuments()
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      ElMessage.error(error.message || '批量删除失败')
+    }
+  }
 }
 
-async function viewChunks(doc: any) {
-  selectedDoc.value = doc
-  try {
-    chunks.value = await documentApi.getChunks(doc.id)
-    showChunksDialog.value = true
-  } catch (e: any) { ElMessage.error(e.message) }
+// 工具函数
+const formatFileSize = (bytes: number | null) => {
+  if (!bytes) return '-'
+  if (bytes < 1024) return bytes + ' B'
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
+  return (bytes / 1024 / 1024).toFixed(1) + ' MB'
 }
 
-// Utils
-function formatFileSize(bytes: number) {
-  if (!bytes) return '0 B'
-  const k = 1024
-  const sizes = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]
+const formatDate = (dateStr: string) => {
+  if (!dateStr) return '-'
+  return new Date(dateStr).toLocaleString('zh-CN')
 }
 
-function formatTime(iso: string) {
-  return iso ? new Date(iso).toLocaleString('zh-CN') : ''
+const getStatusType = (status: string) => {
+  const map: Record<string, string> = {
+    COMPLETED: 'success',
+    PROCESSING: 'warning',
+    FAILED: 'danger',
+    PENDING: 'info'
+  }
+  return map[status] || 'info'
 }
 
-function getStatusType(s: string) {
-  return { COMPLETED: 'success', PROCESSING: 'warning', FAILED: 'danger', PENDING: 'info' }[s] || 'info'
+const getStatusText = (status: string) => {
+  const map: Record<string, string> = {
+    COMPLETED: '已完成',
+    PROCESSING: '处理中',
+    FAILED: '失败',
+    PENDING: '等待中'
+  }
+  return map[status] || status
 }
-
-function getStatusText(s: string) {
-  return { COMPLETED: '已完成', PROCESSING: '处理中', FAILED: '失败', PENDING: '等待中' }[s] || s
-}
-
-// Init
-if (kbId.value) loadDocuments()
-else ElMessage.warning('未指定知识库ID')
 </script>
 
 <style scoped>
-.page-header {
+.documents-page {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.kb-selector {
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-bottom: 16px;
+  margin-bottom: 24px;
 }
-.kb-title {
+
+.doc-list-card .card-header {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 500;
 }
+
+.doc-count {
+  color: #909399;
+  font-size: 14px;
+}
+
 .file-name {
   display: flex;
   align-items: center;
-  gap: 6px;
-}
-.processing { color: #e6a23c; }
-.failed { color: #f56c6c; }
-.pending { color: #909399; }
-.upload-actions {
-  display: flex;
   gap: 8px;
-  margin-top: 12px;
 }
-.chunks-header {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
+
+.batch-actions {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #eee;
 }
+
+.chunks-list {
+  max-height: 500px;
+  overflow-y: auto;
+}
+
 .chunk-item {
-  margin-bottom: 12px;
-  padding: 8px;
+  margin-bottom: 16px;
+  padding: 12px;
   background: #f5f7fa;
   border-radius: 4px;
 }
-.chunk-index {
-  font-size: 12px;
-  color: #409eff;
-  font-weight: 600;
-  margin-bottom: 4px;
+
+.chunk-header {
+  margin-bottom: 8px;
 }
+
+.chunk-index {
+  font-weight: 500;
+  color: #409eff;
+}
+
 .chunk-content {
   font-size: 13px;
-  color: #606266;
   line-height: 1.6;
+  color: #606266;
   white-space: pre-wrap;
-  max-height: 80px;
-  overflow: hidden;
+  word-break: break-all;
 }
 </style>

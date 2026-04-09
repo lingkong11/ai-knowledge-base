@@ -180,6 +180,10 @@ export const chatApi = {
   getHistory: (sessionId: string) =>
     api.get(`/chat/session/${sessionId}/history`),
 
+  /** 获取会话消息历史（别名，兼容旧代码） */
+  getSessionHistory: (sessionId: string) =>
+    api.get(`/chat/session/${sessionId}/history`),
+
   /** 知识问答 */
   query: (sessionId: string, question: string) =>
     api.post('/chat/query', { sessionId, question }),

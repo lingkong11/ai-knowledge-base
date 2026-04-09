@@ -28,6 +28,11 @@ const routes = [
     meta: { requiresAuth: true, title: '知识库管理' }
   },
   {
+    path: '/documents',
+    name: 'Documents',
+    redirect: '/knowledge'
+  },
+  {
     path: '/knowledge/:id',
     name: 'Documents',
     component: () => import('@/views/DocumentList.vue'),
