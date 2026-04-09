@@ -10,7 +10,10 @@ import org.apache.tika.Tika;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.AutoDetectParser;
 import org.apache.tika.parser.ParseContext;
+import org.apache.tika.parser.pdf.PDFParser;
 import org.apache.tika.sax.BodyContentHandler;
+import org.apache.pdfbox.io.IOUtils;
+import org.apache.pdfbox.pdmodel.PDDocument;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -181,19 +184,63 @@ public class DocumentService {
      * 解析文档内容
      */
     private String parseDocument(InputStream inputStream) throws Exception {
-        AutoDetectParser parser = new AutoDetectParser();
-        BodyContentHandler handler = new BodyContentHandler(-1); // -1表示无限制
         Metadata metadata = new Metadata();
+        // 检测文档类型
+        String detectedType = tika.detect(inputStream, metadata);
+        // 重置流（detect 会消耗流）
+        if (inputStream.markSupported()) {
+            inputStream.reset();
+        }
+        
+        // PDF 文件：启用字体容错模式
+        if ("application/pdf".equals(detectedType)) {
+            return parsePdfWithTolerance(inputStream, metadata);
+        }
+        
+        // 其他格式：使用标准解析
+        BodyContentHandler handler = new BodyContentHandler(-1);
+        AutoDetectParser parser = new AutoDetectParser();
         ParseContext context = new ParseContext();
-        
         parser.parse(inputStream, handler, metadata, context);
-        
-        String content = handler.toString();
-        
-        // 清理和规范化内容
-        content = cleanContent(content);
-        
-        return content;
+        return cleanContent(handler.toString());
+    }
+
+    /**
+     * PDF 容错解析：跳过字体错误、加密错误等非致命问题
+     * 
+     * 处理常见问题：
+     * - 嵌入字体 OTF 数据损坏（如 NSimSun 的 'head' table 缺失）
+     * - 字体子集化不完整
+     * - PDF 规范轻微违规
+     */
+    private String parsePdfWithTolerance(InputStream inputStream, Metadata metadata) {
+        try {
+            // 先尝试标准 Tika PDF 解析
+            PDFParser pdfParser = new PDFParser();
+            BodyContentHandler handler = new BodyContentHandler(-1);
+            ParseContext context = new ParseContext();
+            
+            // 设置 PDFBox 容错选项
+            System.setProperty("org.apache.pdfbox.rendering.UsePureJavaCmms", "true");
+            
+            pdfParser.parse(inputStream, handler, metadata, context);
+            return cleanContent(handler.toString());
+            
+        } catch (Exception tikaEx) {
+            log.warn("[PDF解析] Tika标准解析失败（字体等问题），尝试PDFBox直接提取: {}", tikaEx.getMessage());
+            
+            // 降级方案：用 PDFBox 直接提取文本，跳过字体
+            try {
+                PDDocument document = PDDocument.load(IOUtils.toByteArray(inputStream));
+                org.apache.pdfbox.text.PDFTextStripper stripper = new org.apache.pdfbox.text.PDFTextStripper();
+                String text = stripper.getText(document);
+                document.close();
+                return cleanContent(text);
+            } catch (Exception pdfboxEx) {
+                log.error("[PDF解析] PDFBox降级解析也失败: {}", pdfboxEx.getMessage());
+                throw new RuntimeException("PDF文档解析失败（字体兼容性问题）: " + tikaEx.getMessage(), tikaEx);
+            }
+        }
     }
     
     /**
