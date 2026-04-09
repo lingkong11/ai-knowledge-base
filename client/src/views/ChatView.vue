@@ -248,21 +248,102 @@ const selectSession = async (session: any) => {
   }
 }
 
-// 发送问题
+// 发送问题（SSE 流式输出）
 const sendQuestion = async () => {
   if (!inputQuestion.value.trim() || !currentSession.value || loading.value) return
   
   const question = inputQuestion.value.trim()
   inputQuestion.value = ''
   
+  // 添加用户消息
+  messages.value.push({
+    role: 'USER',
+    content: question,
+    createdAt: new Date().toISOString()
+  })
+  
+  // 添加 AI 占位消息
+  const aiMessage = {
+    role: 'ASSISTANT',
+    content: '',
+    createdAt: new Date().toISOString()
+  }
+  messages.value.push(aiMessage)
+  
   loading.value = true
+  scrollToBottom()
   
   try {
-    const response = await chatApi.query(currentSession.value.id, question)
-    messages.value.push(response)
-    scrollToBottom()
+    // 使用 SSE 流式请求
+    const response = await fetch(
+      `${import.meta.env.VITE_API_BASE_URL || ''}/api/chat/stream-query`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${userStore.token}`
+        },
+        body: JSON.stringify({
+          sessionId: currentSession.value.id,
+          question: question
+        })
+      }
+    )
+
+    if (!response.ok) {
+      throw new Error(`请求失败: ${response.status}`)
+    }
+
+    const reader = response.body?.getReader()
+    const decoder = new TextDecoder()
+    
+    if (!reader) {
+      throw new Error('无法读取响应流')
+    }
+
+    let buffer = ''
+    
+    while (true) {
+      const { done, value } = await reader.read()
+      
+      if (done) break
+      
+      buffer += decoder.decode(value, { stream: true })
+      
+      // 解析 SSE 事件
+      const lines = buffer.split('\n')
+      buffer = lines.pop() || ''
+      
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          const data = line.slice(6)
+          
+          // 解析 event 和 data
+          if (data.startsWith('event:')) {
+            continue // 事件行，跳过
+          }
+          
+          // 处理 chunk
+          if (data && !data.startsWith('{') && !data.startsWith('[')) {
+            aiMessage.content += data
+            scrollToBottom()
+          }
+        }
+      }
+    }
+
+    // 处理最后的 done 事件
+    if (buffer.startsWith('data: ')) {
+      const data = buffer.slice(6)
+      if (data && !data.startsWith('{') && !data.startsWith('[')) {
+        aiMessage.content += data
+      }
+    }
+    
   } catch (error: any) {
     ElMessage.error(error.message || '发送失败')
+    // 移除失败的 AI 消息
+    messages.value.pop()
     inputQuestion.value = question // 恢复输入
   } finally {
     loading.value = false

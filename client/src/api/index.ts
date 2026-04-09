@@ -191,6 +191,10 @@ export const chatApi = {
   query: (sessionId: string, question: string) =>
     api.post('/chat/query', { sessionId, question }),
 
+  /** 流式知识问答（SSE） */
+  streamQuery: (sessionId: string, question: string) =>
+    api.post('/chat/stream-query', { sessionId, question }, { responseType: 'text' }),
+
   /** 删除会话 */
   deleteSession: (sessionId: string) =>
     api.delete(`/chat/session/${sessionId}`)
