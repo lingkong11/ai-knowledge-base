@@ -156,6 +156,9 @@ export const documentApi = {
   /** 获取文档切片 */
   getChunks: (id: string) => api.get(`/documents/${id}/chunks`),
 
+  /** 预览文档内容 */
+  preview: (id: string) => api.get(`/documents/${id}/preview`),
+
   /** 删除文档 */
   delete: (id: string) => api.delete(`/documents/${id}`),
 
