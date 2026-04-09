@@ -1,5 +1,7 @@
 package com.ai.kb.service;
 
+import com.ai.kb.dto.CreateKnowledgeBaseRequest;
+import com.ai.kb.dto.RegisterRequest;
 import com.ai.kb.entity.KnowledgeBase;
 import com.ai.kb.entity.KnowledgeBasePermission;
 import com.ai.kb.repository.KnowledgeBasePermissionRepository;
@@ -17,8 +19,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * KbPermissionService 集成测试
- * 
- * 覆盖：权限校验、授权、撤销、查询
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -26,189 +26,145 @@ import static org.junit.jupiter.api.Assertions.*;
 class KbPermissionServiceTest {
 
     @Autowired private KbPermissionService permissionService;
+    @Autowired private KnowledgeBasePermissionRepository permissionRepository;
     @Autowired private KnowledgeBaseRepository kbRepository;
-    @Autowired private KnowledgeBasePermissionRepository permRepository;
+    @Autowired private KnowledgeBaseService kbService;
+    @Autowired private AuthService authService;
 
     private UUID ownerId;
     private UUID editorId;
     private UUID viewerId;
-    private UUID otherId;
     private UUID kbId;
 
     @BeforeEach
     void setUp() {
-        permRepository.deleteAll();
-        kbRepository.deleteAll();
+        // 创建测试用户
+        ownerId = createUser("owner");
+        editorId = createUser("editor");
+        viewerId = createUser("viewer");
 
-        ownerId = UUID.randomUUID();
-        editorId = UUID.randomUUID();
-        viewerId = UUID.randomUUID();
-        otherId = UUID.randomUUID();
-
-        // 创建一个属于 ownerId 的知识库
-        KnowledgeBase kb = new KnowledgeBase();
-        kb.setOwnerId(ownerId);
-        kb.setName("测试知识库");
-        kb.setStatus("ACTIVE");
-        kb = kbRepository.save(kb);
+        // 创建知识库
+        CreateKnowledgeBaseRequest req = new CreateKnowledgeBaseRequest();
+        req.setName("权限测试库");
+        var kb = kbService.create(req, ownerId);
         kbId = kb.getId();
     }
 
-    // ═══════════════════════════════════════════════════════════════
-    // 权限校验
-    // ═══════════════════════════════════════════════════════════════
-
-    @Test
-    void isOwner_withOwner_shouldReturnTrue() {
-        assertTrue(permissionService.isOwner(kbId, ownerId));
+    private UUID createUser(String prefix) {
+        RegisterRequest req = new RegisterRequest();
+        req.setUsername(prefix + System.currentTimeMillis());
+        req.setPassword("password123");
+        req.setEmail(prefix + "@" + System.currentTimeMillis() + ".com");
+        var resp = authService.register(req);
+        return UUID.fromString(resp.getUser().getId());
     }
 
     @Test
-    void isOwner_withOther_shouldReturnFalse() {
-        assertFalse(permissionService.isOwner(kbId, otherId));
+    void grantPermission_shouldCreatePermission() {
+        permissionService.grantPermission(kbId, editorId, KnowledgeBasePermission.Permission.EDITOR, ownerId);
+
+        var perms = permissionRepository.findByKnowledgeBaseId(kbId);
+        assertEquals(2, perms.size()); // OWNER + EDITOR
+
+        var editorPerm = perms.stream()
+                .filter(p -> p.getUserId().equals(editorId))
+                .findFirst();
+        assertTrue(editorPerm.isPresent());
+        assertEquals(KnowledgeBasePermission.Permission.EDITOR, editorPerm.get().getPermission());
     }
 
     @Test
-    void hasAccess_withOwner_shouldReturnTrue() {
-        assertTrue(permissionService.hasAccess(kbId, ownerId));
+    void grantPermission_withNonOwner_shouldThrow() {
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> permissionService.grantPermission(kbId, viewerId, KnowledgeBasePermission.Permission.VIEWER, editorId));
+        assertTrue(ex.getMessage().contains("权限") || ex.getMessage().contains("无权"));
     }
 
     @Test
-    void hasAccess_withEditor_shouldReturnTrue() {
-        permissionService.grantPermission(kbId, editorId,
-                KnowledgeBasePermission.Permission.EDITOR, ownerId);
-        assertTrue(permissionService.hasAccess(kbId, editorId));
+    void grantPermission_duplicate_shouldUpdate() {
+        permissionService.grantPermission(kbId, editorId, KnowledgeBasePermission.Permission.EDITOR, ownerId);
+        permissionService.grantPermission(kbId, editorId, KnowledgeBasePermission.Permission.VIEWER, ownerId);
+
+        var perm = permissionRepository.findByKnowledgeBaseIdAndUserId(kbId, editorId).orElseThrow();
+        assertEquals(KnowledgeBasePermission.Permission.VIEWER, perm.getPermission());
     }
 
     @Test
-    void hasAccess_withViewer_shouldReturnTrue() {
-        permissionService.grantPermission(kbId, viewerId,
-                KnowledgeBasePermission.Permission.VIEWER, ownerId);
-        assertTrue(permissionService.hasAccess(kbId, viewerId));
+    void revokePermission_shouldRemovePermission() {
+        permissionService.grantPermission(kbId, editorId, KnowledgeBasePermission.Permission.EDITOR, ownerId);
+        permissionService.revokePermission(kbId, editorId, ownerId);
+
+        assertFalse(permissionRepository.findByKnowledgeBaseIdAndUserId(kbId, editorId).isPresent());
     }
 
     @Test
-    void hasAccess_withNoPermission_shouldReturnFalse() {
-        assertFalse(permissionService.hasAccess(kbId, otherId));
+    void revokePermission_withNonOwner_shouldThrow() {
+        permissionService.grantPermission(kbId, editorId, KnowledgeBasePermission.Permission.EDITOR, ownerId);
+
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> permissionService.revokePermission(kbId, editorId, editorId));
+        assertTrue(ex.getMessage().contains("权限"));
     }
 
     @Test
-    void isEditor_withOwner_shouldReturnTrue() {
-        assertTrue(permissionService.isEditor(kbId, ownerId));
+    void revokePermission_cannotRevokeOwner() {
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> permissionService.revokePermission(kbId, ownerId, ownerId));
+        assertTrue(ex.getMessage().contains("所有者"));
     }
 
     @Test
-    void isEditor_withEditorUser_shouldReturnTrue() {
-        permissionService.grantPermission(kbId, editorId,
-                KnowledgeBasePermission.Permission.EDITOR, ownerId);
-        assertTrue(permissionService.isEditor(kbId, editorId));
+    void getPermission_shouldReturnPermission() {
+        permissionService.grantPermission(kbId, editorId, KnowledgeBasePermission.Permission.EDITOR, ownerId);
+
+        var perm = permissionService.getPermission(kbId, editorId);
+        assertEquals(KnowledgeBasePermission.Permission.EDITOR, perm);
     }
 
     @Test
-    void isEditor_withViewerUser_shouldReturnFalse() {
-        permissionService.grantPermission(kbId, viewerId,
-                KnowledgeBasePermission.Permission.VIEWER, ownerId);
-        assertFalse(permissionService.isEditor(kbId, viewerId));
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // 授权测试
-    // ═══════════════════════════════════════════════════════════════
-
-    @Test
-    void grantPermission_asOwner_shouldSucceed() {
-        permissionService.grantPermission(kbId, editorId,
-                KnowledgeBasePermission.Permission.EDITOR, ownerId);
-
-        assertTrue(permissionService.hasAccess(kbId, editorId));
-        assertEquals("EDITOR", permissionService.getPermissionLevel(kbId, editorId));
+    void getPermission_noPermission_shouldReturnNull() {
+        var perm = permissionService.getPermission(kbId, UUID.randomUUID());
+        assertNull(perm);
     }
 
     @Test
-    void grantPermission_asNonOwner_shouldThrow() {
-        RuntimeException ex = assertThrows(RuntimeException.class, () ->
-                permissionService.grantPermission(kbId, otherId,
-                        KnowledgeBasePermission.Permission.VIEWER, editorId));
-        assertTrue(ex.getMessage().contains("仅知识库创建者"));
+    void hasPermission_shouldCheckAccess() {
+        permissionService.grantPermission(kbId, editorId, KnowledgeBasePermission.Permission.EDITOR, ownerId);
+
+        assertTrue(permissionService.hasPermission(kbId, ownerId, KnowledgeBasePermission.Permission.VIEWER));
+        assertTrue(permissionService.hasPermission(kbId, editorId, KnowledgeBasePermission.Permission.VIEWER));
+        assertTrue(permissionService.hasPermission(kbId, editorId, KnowledgeBasePermission.Permission.EDITOR));
+        assertFalse(permissionService.hasPermission(kbId, editorId, KnowledgeBasePermission.Permission.OWNER));
     }
 
     @Test
-    void grantPermission_toSelf_shouldThrow() {
-        RuntimeException ex = assertThrows(RuntimeException.class, () ->
-                permissionService.grantPermission(kbId, ownerId,
-                        KnowledgeBasePermission.Permission.EDITOR, ownerId));
-        assertTrue(ex.getMessage().contains("不能给自己授权"));
+    void listPermissions_shouldReturnAllPermissions() {
+        permissionService.grantPermission(kbId, editorId, KnowledgeBasePermission.Permission.EDITOR, ownerId);
+        permissionService.grantPermission(kbId, viewerId, KnowledgeBasePermission.Permission.VIEWER, ownerId);
+
+        var perms = permissionService.listPermissions(kbId);
+        assertEquals(3, perms.size());
     }
 
     @Test
-    void grantPermission_updateExistingPermission_shouldChangeLevel() {
-        permissionService.grantPermission(kbId, editorId,
-                KnowledgeBasePermission.Permission.VIEWER, ownerId);
-        assertEquals("VIEWER", permissionService.getPermissionLevel(kbId, editorId));
+    void canEdit_shouldReturnCorrectResult() {
+        permissionService.grantPermission(kbId, editorId, KnowledgeBasePermission.Permission.EDITOR, ownerId);
+        permissionService.grantPermission(kbId, viewerId, KnowledgeBasePermission.Permission.VIEWER, ownerId);
 
-        permissionService.grantPermission(kbId, editorId,
-                KnowledgeBasePermission.Permission.EDITOR, ownerId);
-        assertEquals("EDITOR", permissionService.getPermissionLevel(kbId, editorId));
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // 撤销测试
-    // ═══════════════════════════════════════════════════════════════
-
-    @Test
-    void revokePermission_shouldRemoveAccess() {
-        permissionService.grantPermission(kbId, viewerId,
-                KnowledgeBasePermission.Permission.VIEWER, ownerId);
-        assertTrue(permissionService.hasAccess(kbId, viewerId));
-
-        permissionService.revokePermission(kbId, viewerId, ownerId);
-
-        assertFalse(permissionService.hasAccess(kbId, viewerId));
+        assertTrue(permissionService.canEdit(kbId, ownerId));
+        assertTrue(permissionService.canEdit(kbId, editorId));
+        assertFalse(permissionService.canEdit(kbId, viewerId));
+        assertFalse(permissionService.canEdit(kbId, UUID.randomUUID()));
     }
 
     @Test
-    void revokePermission_asNonOwner_shouldThrow() {
-        permissionService.grantPermission(kbId, viewerId,
-                KnowledgeBasePermission.Permission.VIEWER, ownerId);
+    void canView_shouldReturnCorrectResult() {
+        permissionService.grantPermission(kbId, editorId, KnowledgeBasePermission.Permission.EDITOR, ownerId);
+        permissionService.grantPermission(kbId, viewerId, KnowledgeBasePermission.Permission.VIEWER, ownerId);
 
-        RuntimeException ex = assertThrows(RuntimeException.class, () ->
-                permissionService.revokePermission(kbId, viewerId, editorId));
-        assertTrue(ex.getMessage().contains("仅知识库创建者"));
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // 权限查询
-    // ═══════════════════════════════════════════════════════════════
-
-    @Test
-    void getAccessibleKbIds_withPermissions_shouldReturnKbIds() {
-        permissionService.grantPermission(kbId, editorId,
-                KnowledgeBasePermission.Permission.EDITOR, ownerId);
-
-        var ids = permissionService.getAccessibleKbIds(editorId);
-        assertTrue(ids.contains(kbId));
-    }
-
-    @Test
-    void getAccessibleKbIds_withNoPermissions_shouldReturnEmpty() {
-        var ids = permissionService.getAccessibleKbIds(otherId);
-        assertNotNull(ids);
-    }
-
-    @Test
-    void getPermissionLevel_withOwner_shouldReturnOWNER() {
-        assertEquals("OWNER", permissionService.getPermissionLevel(kbId, ownerId));
-    }
-
-    @Test
-    void getPermissionLevel_withEditor_shouldReturnEDITOR() {
-        permissionService.grantPermission(kbId, editorId,
-                KnowledgeBasePermission.Permission.EDITOR, ownerId);
-        assertEquals("EDITOR", permissionService.getPermissionLevel(kbId, editorId));
-    }
-
-    @Test
-    void getPermissionLevel_withNoPermission_shouldReturnNull() {
-        assertNull(permissionService.getPermissionLevel(kbId, otherId));
+        assertTrue(permissionService.canView(kbId, ownerId));
+        assertTrue(permissionService.canView(kbId, editorId));
+        assertTrue(permissionService.canView(kbId, viewerId));
+        assertFalse(permissionService.canView(kbId, UUID.randomUUID()));
     }
 }
