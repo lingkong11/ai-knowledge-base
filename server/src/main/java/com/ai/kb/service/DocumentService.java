@@ -21,12 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
@@ -48,12 +44,10 @@ public class DocumentService {
     private final DocumentChunkRepository chunkRepository;
     private final EmbeddingService embeddingService;
     private final KnowledgeBaseService knowledgeBaseService;
-    
+    private final MinioService minioService;
+
     private final Tika tika = new Tika();
-    
-    @Value("${kb.upload.path:/data/uploads}")
-    private String uploadPath;
-    
+
     /**
      * 上传文档（同步保存，异步处理）
      */
@@ -71,19 +65,17 @@ public class DocumentService {
         
         doc = documentRepository.save(doc);
         
-        // 保存原始文件到磁盘（用于在线预览和下载）
+        // 上传原始文件到 MinIO（用于在线预览和下载）
         try {
-            Path uploadDir = Paths.get(uploadPath);
-            Files.createDirectories(uploadDir);
-            String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "unknown";
-            String storedFilename = doc.getId() + "_" + originalFilename;
-            Path filePath = uploadDir.resolve(storedFilename);
-            file.transferTo(filePath.toFile());
-            doc.setFilePath(filePath.toString());
+            byte[] fileBytes = file.getBytes();
+            String objectName = minioService.buildObjectName(doc.getId(), file.getOriginalFilename());
+            String contentType = tika.detect(fileBytes, file.getOriginalFilename());
+            minioService.upload(objectName, fileBytes, contentType != null ? contentType : "application/octet-stream");
+            doc.setFilePath(objectName);  // 存储对象名称而非本地路径
             doc = documentRepository.save(doc);
-            log.info("[文档上传] 原始文件已保存: {}", filePath);
-        } catch (IOException e) {
-            log.warn("[文档上传] 原始文件保存失败，仅保留切片数据: {}", e.getMessage());
+            log.info("[文档上传] 原始文件已上传至 MinIO: {}", objectName);
+        } catch (Exception e) {
+            log.warn("[文档上传] 原始文件上传 MinIO 失败，仅保留切片数据: {}", e.getMessage());
         }
         
         // 异步处理文档
@@ -453,6 +445,16 @@ public class DocumentService {
         // 删除切片
         chunkRepository.deleteByDocumentId(documentId);
 
+        // 删除 MinIO 中的原始文件
+        if (doc.getFilePath() != null && !doc.getFilePath().isEmpty()) {
+            try {
+                minioService.delete(doc.getFilePath());
+            } catch (Exception e) {
+                log.warn("[Doc Service] 删除 MinIO 文件失败，对象名称:{}，错误:{}",
+                        doc.getFilePath(), e.getMessage());
+            }
+        }
+
         // 删除文档
         documentRepository.deleteById(documentId);
 
@@ -496,22 +498,20 @@ public class DocumentService {
     /**
      * 获取文档原始内容（二进制）
      * 
-     * 优先返回磁盘上的原始文件（PDF/Office 等需要原始格式才能预览），
-     * 如果原始文件不存在则降级返回切片拼接的纯文本。
+     * 优先从 MinIO 获取原始文件（PDF/Office 等需要原始格式才能预览），
+     * 如果 MinIO 中不存在则降级返回切片拼接的纯文本。
      */
     public byte[] getDocumentRawContent(UUID documentId) {
         Document doc = documentRepository.findById(documentId)
             .orElseThrow(() -> new RuntimeException("文档不存在: " + documentId));
         
-        // 优先返回磁盘上的原始文件
-        if (doc.getFilePath() != null) {
-            Path path = Paths.get(doc.getFilePath());
-            if (Files.exists(path)) {
-                try {
-                    return Files.readAllBytes(path);
-                } catch (IOException e) {
-                    log.warn("[文档预览] 原始文件读取失败，降级为切片内容: {}", e.getMessage());
-                }
+        // 优先从 MinIO 获取原始文件
+        if (doc.getFilePath() != null && !doc.getFilePath().isEmpty()) {
+            try {
+                // filePath 现在存储的是 MinIO 对象名称（如 documents/uuid_filename.pdf）
+                return minioService.download(doc.getFilePath());
+            } catch (Exception e) {
+                log.warn("[文档预览] MinIO 原始文件获取失败，降级为切片内容: {}", e.getMessage());
             }
         }
         

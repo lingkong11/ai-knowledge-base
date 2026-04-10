@@ -20,6 +20,25 @@ services:
       timeout: 5s
       retries: 5
 
+  # MinIO 对象存储
+  minio:
+    image: minio/minio:latest
+    container_name: kb-minio
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin123}
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # Console Web UI
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # 后端服务（可选：本地mvn spring-boot:run时无需此服务）
   server:
     build:
@@ -32,13 +51,16 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin123}
     ports:
       - "8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
-    volumes:
-      - upload_data:/data/uploads
+      minio:
+        condition: service_healthy
 
   # 前端服务（可选：本地npm run dev时无需此服务）
   client:
@@ -53,4 +75,4 @@ services:
 
 volumes:
   postgres_data:
-  upload_data:
+  minio_data:

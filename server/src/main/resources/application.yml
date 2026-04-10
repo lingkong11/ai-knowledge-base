@@ -59,10 +59,19 @@ rag:
   top-k: ${RAG_TOP_K:5}
   max-context-length: ${RAG_MAX_CONTEXT:4000}
 
-# ─── 文件上传配置 ───────────────────────────────────────────────
-kb:
-  upload:
-    path: ${UPLOAD_PATH:/data/uploads}
+# ─── 文件上传配置（已废弃，改用 MinIO 对象存储）───────────────────
+# kb:
+#   upload:
+#     path: ${UPLOAD_PATH:/data/uploads}
+
+# ─── MinIO 对象存储配置 ─────────────────────────────────────────
+minio:
+  endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+  access-key: ${MINIO_ACCESS_KEY:minioadmin}
+  secret-key: ${MINIO_SECRET_KEY:minioadmin123}
+  bucket: ${MINIO_BUCKET:knowledge-base}
+  # 是否在启动时自动创建 Bucket
+  auto-create-bucket: ${MINIO_AUTO_CREATE:true}
 
 # ─── 日志配置 ───────────────────────────────────────────────────
 logging:
