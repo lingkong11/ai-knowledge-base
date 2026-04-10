@@ -562,6 +562,7 @@ public class RAGService {
         session.setKnowledgeBaseId(knowledgeBaseId);
         session.setTitle(title != null ? title : "New Conversation");
         session.setMessageCount(0);
+        session.setUserId(userId);  // 修复：设置 userId
 
         log.info("[RAG Service] 创建会话，KB:{}，userId:{}，title:{}",
                 knowledgeBaseId, userId, title);

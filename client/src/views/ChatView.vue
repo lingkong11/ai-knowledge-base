@@ -205,6 +205,9 @@ import { Loading } from '@element-plus/icons-vue'
 
 const chatMainRef = ref<HTMLElement | null>(null)
 
+// User Store
+const userStore = useUserStore()
+
 // State
 const knowledgeBases = ref<any[]>([])
 const selectedKbId = ref<string>('')
@@ -359,7 +362,7 @@ const sendQuestion = async () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${userStore.token}`
+          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
         },
         body: JSON.stringify({
           sessionId: currentSession.value.id,
