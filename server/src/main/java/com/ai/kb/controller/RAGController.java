@@ -6,8 +6,10 @@ import com.ai.kb.entity.ChatSession;
 import com.ai.kb.entity.User;
 import com.ai.kb.service.KbPermissionService;
 import com.ai.kb.service.RAGService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -35,6 +37,7 @@ public class RAGController {
 
     private final RAGService ragService;
     private final KbPermissionService permissionService;
+    private final ObjectMapper objectMapper;
 
     // ═══════════════════════════════════════════════════════════════
     // 会话管理
@@ -170,69 +173,78 @@ public class RAGController {
      * - event: sources - 返回来源文档
      * - event: done - 完成
      */
-    @PostMapping("/stream-query")
-    public ResponseEntity<Void> streamQuery(
+    @PostMapping(value = "/stream-query", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streamQuery(
             @RequestBody Map<String, String> request,
-            @AuthenticationPrincipal User user,
-            SseEmitter emitter) {
+            @AuthenticationPrincipal User user) {
 
         UUID sessionId = UUID.fromString(request.get("sessionId"));
         String question = request.get("question");
-
         if (question == null || question.trim().isEmpty()) {
             throw new IllegalArgumentException("问题不能为空");
         }
-
         requireAccessibleSession(sessionId, user);
 
         log.info("[Chat Controller] POST /api/chat/stream-query - user:{}, session:{}",
                 user.getUsername(), sessionId);
+        return buildEmitter(emitter -> ragService.streamQuery(sessionId, question, emitter));
+    }
 
-        // 流式处理
-        ragService.streamQuery(sessionId, question, new RAGService.StreamCallback() {
-            @Override
-            public void onChunk(String chunk) {
+    /** SseEmitter 必须作为返回值由 Spring 建立流；参数注入不会生效。 */
+    private SseEmitter buildEmitter(java.util.function.Consumer<RAGService.StreamCallback> runner) {
+        SseEmitter emitter = new SseEmitter(120_000L);
+        RAGService.StreamCallback callback = new RAGService.StreamCallback() {
+            private void send(String event, Object payload) {
                 try {
-                    emitter.send(SseEmitter.event().name("chunk").data(chunk));
+                    emitter.send(SseEmitter.event()
+                            .name(event)
+                            .data(objectMapper.writeValueAsString(payload)));
                 } catch (Exception e) {
-                    log.warn("[SSE] 发送chunk失败: {}", e.getMessage());
+                    log.warn("[SSE] 发送 {} 失败: {}", event, e.getMessage());
                 }
+            }
+
+            @Override
+            public void onStart(String messageId, String sessionId) {
+                send("start", Map.of("messageId", messageId, "sessionId",
+                        sessionId == null ? "" : sessionId));
             }
 
             @Override
             public void onSources(List<Map<String, Object>> sources) {
-                try {
-                    String sourcesJson = "{\"sources\":" + sources.size() + "}";
-                    emitter.send(SseEmitter.event().name("sources").data(sourcesJson));
-                } catch (Exception e) {
-                    log.warn("[SSE] 发送sources失败: {}", e.getMessage());
-                }
+                send("sources", Map.of("sources", sources));
             }
 
             @Override
-            public void onComplete(String fullAnswer) {
-                try {
-                    emitter.send(SseEmitter.event().name("done").data(fullAnswer));
-                    emitter.complete();
-                } catch (Exception e) {
-                    log.error("[SSE] 完成时失败: {}", e.getMessage());
-                    emitter.completeWithError(e);
-                }
+            public void onChunk(String text) {
+                send("chunk", Map.of("text", text));
             }
 
             @Override
-            public void onError(String error) {
-                try {
-                    emitter.send(SseEmitter.event().name("error").data(error));
-                    emitter.complete();
-                } catch (Exception e) {
-                    log.error("[SSE] 发送错误失败: {}", e.getMessage());
-                    emitter.completeWithError(new RuntimeException(error));
-                }
+            public void onDone(String messageId, int promptTokens, int completionTokens) {
+                send("done", Map.of("messageId", messageId,
+                        "usage", Map.of("promptTokens", promptTokens,
+                                        "completionTokens", completionTokens)));
+                emitter.complete();
             }
+
+            @Override
+            public void onError(String code, String message) {
+                send("error", Map.of("code", code, "message", message));
+                emitter.complete();
+            }
+        };
+        emitter.onTimeout(() -> {
+            log.warn("[SSE] 客户端超时");
+            emitter.complete();
         });
-
-        return ResponseEntity.ok().build();
+        emitter.onError(e -> log.warn("[SSE] 客户端断开: {}", e.getMessage()));
+        try {
+            runner.accept(callback);
+        } catch (Exception e) {
+            callback.onError("STREAM_INIT_ERROR", e.getMessage() == null ? "初始化失败" : e.getMessage());
+        }
+        return emitter;
     }
 
     /**
@@ -241,25 +253,20 @@ public class RAGController {
      * POST /api/chat/multi-kb-query
      * Body: { "knowledgeBaseIds": ["xxx", "yyy"], "question": "问题内容" }
      */
-    @PostMapping("/multi-kb-query")
-    public ResponseEntity<Void> multiKbQuery(
+    @PostMapping(value = "/multi-kb-query", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter multiKbQuery(
             @RequestBody Map<String, Object> request,
-            @AuthenticationPrincipal User user,
-            SseEmitter emitter) {
+            @AuthenticationPrincipal User user) {
 
         @SuppressWarnings("unchecked")
         List<String> kbIdStrs = (List<String>) request.get("knowledgeBaseIds");
         String question = (String) request.get("question");
-
         if (kbIdStrs == null || kbIdStrs.isEmpty()) {
             throw new IllegalArgumentException("请至少选择一个知识库");
         }
-
         if (question == null || question.trim().isEmpty()) {
             throw new IllegalArgumentException("问题不能为空");
         }
-
-        // 转换并校验权限
         List<UUID> kbIds = new ArrayList<>();
         for (String kbIdStr : kbIdStrs) {
             UUID kbId = UUID.fromString(kbIdStr);
@@ -268,55 +275,9 @@ public class RAGController {
             }
             kbIds.add(kbId);
         }
-
         log.info("[Chat Controller] POST /api/chat/multi-kb-query - user:{}, kbs:{}",
                 user.getUsername(), kbIds);
-
-        // 流式处理
-        ragService.streamMultiKbQuery(kbIds, question, new RAGService.StreamCallback() {
-            @Override
-            public void onChunk(String chunk) {
-                try {
-                    emitter.send(SseEmitter.event().name("chunk").data(chunk));
-                } catch (Exception e) {
-                    log.warn("[SSE MultiKB] 发送chunk失败: {}", e.getMessage());
-                }
-            }
-
-            @Override
-            public void onSources(List<Map<String, Object>> sources) {
-                try {
-                    String sourcesJson = "{\"sources\":" + sources.size() + "}";
-                    emitter.send(SseEmitter.event().name("sources").data(sourcesJson));
-                } catch (Exception e) {
-                    log.warn("[SSE MultiKB] 发送sources失败: {}", e.getMessage());
-                }
-            }
-
-            @Override
-            public void onComplete(String fullAnswer) {
-                try {
-                    emitter.send(SseEmitter.event().name("done").data(fullAnswer));
-                    emitter.complete();
-                } catch (Exception e) {
-                    log.error("[SSE MultiKB] 完成时失败: {}", e.getMessage());
-                    emitter.completeWithError(e);
-                }
-            }
-
-            @Override
-            public void onError(String error) {
-                try {
-                    emitter.send(SseEmitter.event().name("error").data(error));
-                    emitter.complete();
-                } catch (Exception e) {
-                    log.error("[SSE MultiKB] 发送错误失败: {}", e.getMessage());
-                    emitter.completeWithError(new RuntimeException(error));
-                }
-            }
-        });
-
-        return ResponseEntity.ok().build();
+        return buildEmitter(emitter -> ragService.streamMultiKbQuery(kbIds, question, emitter));
     }
 
     /**

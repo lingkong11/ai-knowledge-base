@@ -182,6 +182,87 @@ export const documentApi = {
 // ═══════════════════════════════════════════════════════════════════
 // 对话 API
 // ═══════════════════════════════════════════════════════════════════
+
+// ═══════════════════════════════════════════════════════════════════
+// SSE 流式工具（契约 KB-OPT-003 v1.0）
+// ═══════════════════════════════════════════════════════════════════
+
+export interface StreamHandlers {
+  onStart?: (data: { messageId: string; sessionId: string }) => void
+  onSources?: (data: { sources: Array<Record<string, unknown>> }) => void
+  onChunk?: (text: string) => void
+  onDone?: (data: Record<string, unknown>) => void
+  onError?: (code: string, message: string) => void
+}
+
+function streamFetch(path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> {
+  return fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST',
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      Authorization: `Bearer ${localStorage.getItem('accessToken') || ''}`
+    },
+    body: JSON.stringify(body)
+  })
+}
+
+/**
+ * 解析 text/event-stream 响应；按 event: / data: 分组，处理粘包与跨块缓冲。
+ * 调用方传入 AbortSignal，abort() 可中断请求并停止生成。
+ */
+export async function streamChat(
+  response: Response,
+  handlers: StreamHandlers,
+  signal?: AbortSignal
+): Promise<void> {
+  const reader = response.body?.getReader()
+  if (!reader) {
+    handlers.onError?.('NO_STREAM', '无法读取响应流')
+    return
+  }
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let currentEvent = 'chunk'
+  let dataLines: string[] = []
+
+  const dispatch = () => {
+    const raw = dataLines.join('\n').trim()
+    dataLines = []
+    if (!raw) return
+    let payload: Record<string, unknown> = {}
+    try { payload = JSON.parse(raw) } catch { /* 兼容旧服务纯文本 */ }
+    switch (currentEvent) {
+      case 'start': handlers.onStart?.(payload as { messageId: string; sessionId: string }); break
+      case 'sources': handlers.onSources?.(payload as { sources: Array<Record<string, unknown>> }); break
+      case 'chunk': handlers.onChunk?.(typeof payload.text === 'string' ? payload.text : raw); break
+      case 'done': handlers.onDone?.(payload); break
+      case 'error': handlers.onError?.(String(payload.code || 'STREAM_ERROR'), String(payload.message || '生成失败')); break
+    }
+  }
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    const blocks = buffer.split('\n\n')
+    buffer = blocks.pop() || ''
+    for (const block of blocks) {
+      for (const line of block.split(/\r?\n/)) {
+        if (line.startsWith('event:')) {
+          dispatch()
+          currentEvent = line.slice(6).trim() || 'chunk'
+        } else if (line.startsWith('data:')) {
+          dataLines.push(line.slice(5).trimStart())
+        }
+      }
+      dispatch()
+    }
+  }
+  dispatch()
+}
+
 export const chatApi = {
   /** 创建会话 */
   createSession: (knowledgeBaseId: string, title?: string) =>
@@ -203,9 +284,9 @@ export const chatApi = {
   query: (sessionId: string, question: string) =>
     api.post('/chat/query', { sessionId, question }),
 
-  /** 流式知识问答（SSE） */
-  streamQuery: (sessionId: string, question: string) =>
-    api.post('/chat/stream-query', { sessionId, question }, { responseType: 'text' }),
+  /** 流式知识问答（SSE）：返回 fetch 响应，由 streamChat 统一解析 */
+  streamQuery: (sessionId: string, question: string, signal?: AbortSignal) =>
+    streamFetch('/chat/stream-query', { sessionId, question }, signal),
 
   /** 删除会话 */
   deleteSession: (sessionId: string) =>
@@ -217,19 +298,8 @@ export const chatApi = {
    * @param question 问题
    * @returns 返回 SSE 流响应
    */
-  multiKbQuery: (knowledgeBaseIds: string[], question: string) => {
-    return fetch(
-      `${import.meta.env.VITE_API_BASE_URL || '/api'}/chat/multi-kb-query`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-        },
-        body: JSON.stringify({ knowledgeBaseIds, question })
-      }
-    )
-  }
+  multiKbQuery: (knowledgeBaseIds: string[], question: string, signal?: AbortSignal) =>
+    streamFetch('/chat/multi-kb-query', { knowledgeBaseIds, question }, signal),
 }
 
 // ═══════════════════════════════════════════════════════════════════
