@@ -13,6 +13,8 @@ import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Flux;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -35,6 +37,7 @@ public class RAGService {
     private final EmbeddingService embeddingService;
     private final StatisticsService statisticsService;
     private final RestTemplate restTemplate;
+    private final WebClient webClient;
     private final ObjectMapper objectMapper;
 
     @Value("${llm.api.url:https://api.deepseek.com/v1/chat/completions}")
@@ -70,6 +73,9 @@ public class RAGService {
         this.embeddingService = embeddingService;
         this.statisticsService = statisticsService;
         this.restTemplate = new RestTemplate();
+        this.webClient = WebClient.builder()
+                .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(2 * 1024 * 1024))
+                .build();
         this.objectMapper = new ObjectMapper();
     }
 
@@ -81,10 +87,11 @@ public class RAGService {
      * 流式回调接口
      */
     public interface StreamCallback {
-        void onChunk(String chunk);
+        void onStart(String messageId, String sessionId);
         void onSources(List<Map<String, Object>> sources);
-        void onComplete(String fullAnswer);
-        void onError(String error);
+        void onChunk(String text);
+        void onDone(String messageId, int promptTokens, int completionTokens);
+        void onError(String code, String message);
     }
 
     /**
@@ -93,99 +100,152 @@ public class RAGService {
     public void streamQuery(UUID sessionId, String question, StreamCallback callback) {
         ChatSession session = sessionRepository.findById(sessionId)
             .orElseThrow(() -> new RuntimeException("Session not found: " + sessionId));
-
-        log.info("[SSE] streamQuery start - session:{} question:{}", 
-            sessionId, question.substring(0, Math.min(50, question.length())));
+        String messageId = UUID.randomUUID().toString();
+        log.info("[SSE] streamQuery start - session:{} message:{}", sessionId, messageId);
 
         try {
-            // 1. 向量检索
+            callback.onStart(messageId, sessionId.toString());
             List<Map<String, Object>> searchResults = embeddingService.search(
                 session.getKnowledgeBaseId(), question, topK);
+            emitSources(callback, searchResults);
 
-            // 2. 返回来源
-            callback.onSources(searchResults);
+            String prompt = buildPrompt(question, buildContext(searchResults));
+            StringBuilder answer = new StringBuilder();
+            streamGenerateAnswer(prompt, chunk -> {
+                answer.append(chunk);
+                callback.onChunk(chunk);
+            });
 
-            // 3. 构建上下文
-            String context = buildContext(searchResults);
-
-            // 4. 构建 Prompt
-            String prompt = buildPrompt(question, context);
-
-            // 5. 流式调用 LLM（逐字返回）
-            String fullAnswer = streamGenerateAnswer(prompt, callback);
-
-            // 6. 完成
-            callback.onComplete(fullAnswer);
-
+            callback.onDone(messageId, 0, 0);
+            persistTurn(session, question, answer.toString(), searchResults);
         } catch (Exception e) {
-            log.error("[SSE] streamQuery error: {}", e.getMessage());
-            callback.onError(e.getMessage());
+            log.error("[SSE] streamQuery error: {}", e.getMessage(), e);
+            callback.onError("STREAM_ERROR", e.getMessage() == null ? "生成失败" : e.getMessage());
+        }
+    }
+
+    /** 来源明细：契约要求携带完整数组，不再只发数量。 */
+    private void emitSources(StreamCallback callback, List<Map<String, Object>> results) {
+        List<Map<String, Object>> sources = new ArrayList<>();
+        for (Map<String, Object> r : results) {
+            Map<String, Object> item = new HashMap<>();
+            item.put("id", r.get("id"));
+            item.put("documentId", r.get("documentId") != null ? r.get("documentId") : r.get("id"));
+            item.put("fileName", r.get("fileName") != null ? r.get("fileName") : "未知文档");
+            item.put("score", r.getOrDefault("score", 0.0));
+            item.put("excerpt", truncateContent((String) r.get("content"), 200));
+            sources.add(item);
+        }
+        callback.onSources(sources);
+    }
+
+    /** 流式完成后落库，失败只记日志不影响已发出的流。 */
+    private void persistTurn(ChatSession session, String question, String answer,
+                             List<Map<String, Object>> sources) {
+        try {
+            ChatMessage userMessage = new ChatMessage();
+            userMessage.setSessionId(session.getId());
+            userMessage.setRole("USER");
+            userMessage.setContent(question);
+            messageRepository.save(userMessage);
+
+            ChatMessage assistantMessage = new ChatMessage();
+            assistantMessage.setSessionId(session.getId());
+            assistantMessage.setRole("ASSISTANT");
+            assistantMessage.setContent(answer);
+            assistantMessage.setSources(buildSourcesJson(sources));
+            messageRepository.save(assistantMessage);
+
+            session.setMessageCount(session.getMessageCount() + 2);
+            session.setUpdatedAt(LocalDateTime.now());
+            sessionRepository.save(session);
+            recordStatistics(session, question, answer, sources);
+        } catch (Exception e) {
+            log.warn("[SSE] 落库失败: {}", e.getMessage());
         }
     }
 
     /**
      * 流式生成答案（逐字返回）
      */
-    private String streamGenerateAnswer(String prompt, StreamCallback callback) {
-        // 如果没有配置 API Key，返回模拟流式输出
+    @FunctionalInterface
+    private interface ChunkConsumer { void accept(String chunk); }
+
+    /** 首字节延迟取决于是否先取全文：此实现逐 delta 回调，失败才降级同步。 */
+    private void streamGenerateAnswer(String prompt, ChunkConsumer consumer) {
         if (llmApiKey == null || llmApiKey.isEmpty()) {
-            String demoAnswer = "您好！我是 AI 知识库助手。\n\n" +
-                "我已收到您的问题，正在从知识库中检索相关内容...\n\n" +
-                "【提示】请在设置页面配置 LLM API Key 以启用真正的 AI 问答功能。\n" +
-                "支持的 provider：deepseek、openai、anthropic 等。";
-            
-            // 模拟流式输出
-            StringBuilder fullAnswer = new StringBuilder();
-            for (int i = 0; i < demoAnswer.length(); i++) {
-                String chunk = String.valueOf(demoAnswer.charAt(i));
-                fullAnswer.append(chunk);
-                callback.onChunk(chunk);
-                try {
-                    Thread.sleep(30); // 模拟打字效果
-                } catch (InterruptedException e) {
-                    break;
-                }
+            String demo = "您好！我是 AI 知识库助手。\n\n当前为演示模式：未配置 LLM API 密钥，"
+                    + "回答为模拟内容。请在「模型与配置」中切换 DeepSeek 或百炼以启用真实问答。";
+            for (int i = 0; i < demo.length(); i++) {
+                consumer.accept(String.valueOf(demo.charAt(i)));
+                try { Thread.sleep(12); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); break; }
             }
-            return fullAnswer.toString();
+            return;
         }
 
-        // 实际调用 LLM API
+        Map<String, Object> body = new HashMap<>();
+        body.put("model", llmModel);
+        body.put("messages", List.of(
+                Map.of("role", "system", "content", "You are a professional knowledge base assistant."),
+                Map.of("role", "user", "content", prompt)));
+        body.put("temperature", temperature);
+        body.put("max_tokens", maxTokens);
+        body.put("stream", true);
+
+        StringBuilder sseBuffer = new StringBuilder();
         try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(llmApiKey);
+            Flux<String> lines = webClient.post()
+                    .uri(llmApiUrl)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + llmApiKey)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .accept(MediaType.TEXT_EVENT_STREAM)
+                    .bodyValue(body)
+                    .retrieve()
+                    .onStatus(status -> status.is4xxClientError() || status.is5xxServerError(),
+                            resp -> resp.bodyToMono(String.class).defaultIfEmpty("")
+                                    .map(msg -> new IllegalStateException("LLM 上游错误 " + resp.statusCode() + ": " + msg)))
+                    .bodyToFlux(String.class);
 
-            Map<String, Object> requestBody = new HashMap<>();
-            requestBody.put("model", llmModel);
-            requestBody.put("messages", List.of(
-                Map.of("role", "system", "content", "You are a helpful AI assistant."),
-                Map.of("role", "user", "content", prompt)
-            ));
-            requestBody.put("temperature", temperature);
-            requestBody.put("max_tokens", maxTokens);
-            // 启用流式
-            requestBody.put("stream", true);
-
-            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
-
-            // 使用 RestTemplate 的 exchange 方法（不支持流式，需要用 WebClient）
-            // 这里简化处理：调用非流式 API 然后模拟流式输出
-            // 生产环境建议使用 WebClient
-
-            // 暂时使用同步调用 + 模拟流式
-            String answer = generateAnswer(prompt);
-            StringBuilder fullAnswer = new StringBuilder();
-            for (int i = 0; i < answer.length(); i++) {
-                String chunk = String.valueOf(answer.charAt(i));
-                fullAnswer.append(chunk);
-                callback.onChunk(chunk);
+            for (String line : lines.toIterable()) {
+                if (line == null || line.isBlank()) continue;
+                String trimmed = line.trim();
+                if (trimmed.startsWith("data:")) {
+                    sseBuffer.append(trimmed.substring(5).trim());
+                } else if (trimmed.startsWith("{")) {
+                    sseBuffer.append(trimmed);
+                } else {
+                    continue;
+                }
+                String payload = sseBuffer.toString().trim();
+                if (payload.isEmpty()) continue;
+                if ("[DONE]".equals(payload)) { sseBuffer.setLength(0); break; }
+                String delta = extractDelta(payload);
+                if (delta != null && !delta.isEmpty()) consumer.accept(delta);
+                sseBuffer.setLength(0);
             }
-            return fullAnswer.toString();
-
         } catch (Exception e) {
-            log.error("[SSE] LLM 调用失败: {}", e.getMessage());
-            callback.onChunk("[LLM 调用失败: " + e.getMessage() + "]");
-            return "[LLM 调用失败: " + e.getMessage() + "]";
+            log.warn("[SSE] WebClient 流式调用失败，降级为同步: {}", e.getMessage());
+            String answer = generateAnswer(prompt);
+            for (int i = 0; i < answer.length(); i++) {
+                consumer.accept(String.valueOf(answer.charAt(i)));
+            }
+        }
+    }
+
+    /** 解析 OpenAI/DeepSeek/百炼兼容的 SSE delta 内容。 */
+    private String extractDelta(String payload) {
+        try {
+            JsonNode root = objectMapper.readTree(payload);
+            JsonNode choices = root.get("choices");
+            if (choices == null || !choices.isArray() || choices.isEmpty()) return null;
+            JsonNode delta = choices.get(0).get("delta");
+            if (delta == null) {
+                JsonNode message = choices.get(0).get("message");
+                return message != null && message.has("content") ? message.get("content").asText() : null;
+            }
+            return delta.has("content") ? delta.get("content").asText() : null;
+        } catch (Exception e) {
+            return null;
         }
     }
 
@@ -306,49 +366,32 @@ public class RAGService {
      * 多知识库联合问答（流式）
      */
     public void streamMultiKbQuery(List<UUID> kbIds, String question, StreamCallback callback) {
-        log.info("[SSE] streamMultiKbQuery start - kbs:{} question:{}",
-            kbIds, question.substring(0, Math.min(50, question.length())));
-
+        String messageId = UUID.randomUUID().toString();
+        log.info("[SSE] streamMultiKbQuery start - kbs:{} message:{}", kbIds, messageId);
         try {
-            // 1. 从多个知识库检索
+            callback.onStart(messageId, null);
             List<Map<String, Object>> allResults = new ArrayList<>();
             for (UUID kbId : kbIds) {
                 List<Map<String, Object>> results = embeddingService.search(kbId, question, topK);
-                // 添加知识库标识
-                for (Map<String, Object> result : results) {
-                    result.put("knowledgeBaseId", kbId);
-                }
+                for (Map<String, Object> result : results) result.put("knowledgeBaseId", kbId);
                 allResults.addAll(results);
             }
+            allResults.sort((a, b) -> Double.compare(
+                    ((Number) b.getOrDefault("score", 0.0)).doubleValue(),
+                    ((Number) a.getOrDefault("score", 0.0)).doubleValue()));
+            List<Map<String, Object>> topResults = allResults.stream().limit(topK).toList();
+            emitSources(callback, topResults);
 
-            // 2. 按相似度排序并取 topK
-            allResults.sort((a, b) -> {
-                Double scoreA = (Double) a.getOrDefault("score", 0.0);
-                Double scoreB = (Double) b.getOrDefault("score", 0.0);
-                return scoreB.compareTo(scoreA);
+            String prompt = buildMultiKbPrompt(question, buildContext(topResults), kbIds.size());
+            StringBuilder answer = new StringBuilder();
+            streamGenerateAnswer(prompt, chunk -> {
+                answer.append(chunk);
+                callback.onChunk(chunk);
             });
-            List<Map<String, Object>> topResults = allResults.stream()
-                .limit(topK)
-                .toList();
-
-            // 3. 返回来源
-            callback.onSources(topResults);
-
-            // 4. 构建上下文
-            String context = buildContext(topResults);
-
-            // 5. 构建 Prompt（添加多知识库标识）
-            String prompt = buildMultiKbPrompt(question, context, kbIds.size());
-
-            // 6. 流式调用 LLM
-            String fullAnswer = streamGenerateAnswer(prompt, callback);
-
-            // 7. 完成
-            callback.onComplete(fullAnswer);
-
+            callback.onDone(messageId, 0, 0);
         } catch (Exception e) {
-            log.error("[SSE] streamMultiKbQuery error: {}", e.getMessage());
-            callback.onError(e.getMessage());
+            log.error("[SSE] streamMultiKbQuery error: {}", e.getMessage(), e);
+            callback.onError("STREAM_ERROR", e.getMessage() == null ? "生成失败" : e.getMessage());
         }
     }
 

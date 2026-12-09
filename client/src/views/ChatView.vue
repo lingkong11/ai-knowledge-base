@@ -161,9 +161,17 @@
               :disabled="loading"
             />
             <el-button
+              v-if="loading"
+              type="danger"
+              plain
+              @click="stopStream"
+            >
+              停止生成
+            </el-button>
+            <el-button
+              v-else
               type="primary"
               @click="sendQuestion"
-              :loading="loading"
               :disabled="!inputQuestion.trim()"
             >
               <el-icon><Promotion /></el-icon>
@@ -198,7 +206,7 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { knowledgeApi, chatApi, exportApi } from '@/api'
+import { knowledgeApi, chatApi, exportApi, streamChat } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { marked } from 'marked'
 import { Loading } from '@element-plus/icons-vue'
@@ -220,6 +228,7 @@ const inputQuestion = ref('')
 const loading = ref(false)
 const creating = ref(false)
 const showSources = ref(true)
+const streamController = ref<AbortController | null>(null)
 
 // 加载知识库列表
 const loadKnowledgeBases = async () => {
@@ -355,79 +364,23 @@ const sendQuestion = async () => {
   scrollToBottom()
 
   try {
-    // 使用 SSE 流式请求
-    const response = await fetch(
-      `${import.meta.env.VITE_API_BASE_URL || ''}/api/chat/stream-query`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-        },
-        body: JSON.stringify({
-          sessionId: currentSession.value.id,
-          question: question
-        })
-      }
-    )
+    const controller = new AbortController()
+    streamController.value = controller
+    const response = await chatApi.streamQuery(currentSession.value.id, question, controller.signal)
+    if (!response.ok) throw new Error(`请求失败: ${response.status}`)
 
-    if (!response.ok) {
-      throw new Error(`请求失败: ${response.status}`)
-    }
-
-    const reader = response.body?.getReader()
-    const decoder = new TextDecoder()
-
-    if (!reader) {
-      throw new Error('无法读取响应流')
-    }
-
-    let buffer = ''
-
-    while (true) {
-      const { done, value } = await reader.read()
-
-      if (done) break
-
-      buffer += decoder.decode(value, { stream: true })
-
-      // 解析 SSE 事件
-      const lines = buffer.split('\n')
-      buffer = lines.pop() || ''
-
-      for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          const data = line.slice(6)
-
-          // 解析 event 和 data
-          if (data.startsWith('event:')) {
-            continue // 事件行，跳过
-          }
-
-          // 处理 chunk
-          if (data && !data.startsWith('{') && !data.startsWith('[')) {
-            aiMessage.content += data
-            scrollToBottom()
-          }
-        }
-      }
-    }
-
-    // 处理最后的 done 事件
-    if (buffer.startsWith('data: ')) {
-      const data = buffer.slice(6)
-      if (data && !data.startsWith('{') && !data.startsWith('[')) {
-        aiMessage.content += data
-      }
-    }
-
+    await streamChat(response, {
+      onSources: ({ sources }) => { aiMessage.sources = JSON.stringify(sources) },
+      onChunk: (text) => { aiMessage.content += text; scrollToBottom() },
+      onError: (code, message) => { throw new Error(`${code}: ${message}`) }
+    }, controller.signal)
   } catch (error: any) {
     ElMessage.error(error.message || '发送失败')
-    // 移除失败的 AI 消息
     messages.value.pop()
-    inputQuestion.value = question // 恢复输入
+    inputQuestion.value = question
   } finally {
     loading.value = false
+    streamController.value = null
   }
 }
 
@@ -457,63 +410,30 @@ const sendMultiKbQuestion = async () => {
   scrollToBottom()
 
   try {
-    // 使用多知识库 SSE 流式请求
-    const response = await chatApi.multiKbQuery(selectedKbIds.value, question)
+    const controller = new AbortController()
+    streamController.value = controller
+    const response = await chatApi.multiKbQuery(selectedKbIds.value, question, controller.signal)
+    if (!response.ok) throw new Error(`请求失败: ${response.status}`)
 
-    if (!response.ok) {
-      throw new Error(`请求失败: ${response.status}`)
-    }
-
-    const reader = response.body?.getReader()
-    const decoder = new TextDecoder()
-
-    if (!reader) {
-      throw new Error('无法读取响应流')
-    }
-
-    let buffer = ''
-
-    while (true) {
-      const { done, value } = await reader.read()
-
-      if (done) break
-
-      buffer += decoder.decode(value, { stream: true })
-
-      // 解析 SSE 事件
-      const lines = buffer.split('\n')
-      buffer = lines.pop() || ''
-
-      for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          const data = line.slice(6)
-
-          if (data.startsWith('event:')) {
-            continue
-          }
-
-          if (data && !data.startsWith('{') && !data.startsWith('[')) {
-            aiMessage.content += data
-            scrollToBottom()
-          }
-        }
-      }
-    }
-
-    if (buffer.startsWith('data: ')) {
-      const data = buffer.slice(6)
-      if (data && !data.startsWith('{') && !data.startsWith('[')) {
-        aiMessage.content += data
-      }
-    }
-
+    await streamChat(response, {
+      onSources: ({ sources }) => { aiMessage.sources = JSON.stringify(sources) },
+      onChunk: (text) => { aiMessage.content += text; scrollToBottom() },
+      onError: (code, message) => { throw new Error(`${code}: ${message}`) }
+    }, controller.signal)
   } catch (error: any) {
     ElMessage.error(error.message || '发送失败')
     messages.value.pop()
     inputQuestion.value = question
   } finally {
     loading.value = false
+    streamController.value = null
   }
+}
+
+const stopStream = () => {
+  streamController.value?.abort()
+  streamController.value = null
+  loading.value = false
 }
 
 // 删除会话
