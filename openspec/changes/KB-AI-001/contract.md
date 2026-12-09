@@ -17,6 +17,7 @@
   - `event: done` + `data: {"provider":"...","totalTokens":N}`
   - `event: error` + `data: {"error":"错误摘要"}`，随后 complete
 - 时序：逐块实时推送；首块前重试对客户端不可见；首块后失败不重放。
+- 骨架阶段 `done.totalTokens` 为已推送字符数；正式 token 计量在 KB-AI-006 接入。
 
 ## 2. 配置（追加到 KB-AI-000 契约）
 

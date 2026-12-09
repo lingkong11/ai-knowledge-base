@@ -1,14 +1,34 @@
 package com.ai.kb.modelgateway.domain;
 
 /**
- * 骨架阶段的最小 Prompt 渲染器。Day3 的 KB-AI-001 T3 会扩展为四段式模板。
+ * 用字符串拼接而非花括号占位符，避免与 JSON 内容冲突。
  */
 public class PromptRenderer {
 
-    public static final String DEFAULT_SYSTEM =
-            "你是企业知识库助手。请简洁、准确地回答用户问题；不确定时明确说明不确定。";
+    private final PromptSpec spec;
+
+    public PromptRenderer() {
+        this(PromptSpec.knowledgeBase());
+    }
+
+    public PromptRenderer(PromptSpec spec) {
+        this.spec = spec;
+    }
 
     public LlmRequest render(String question) {
-        return new LlmRequest(DEFAULT_SYSTEM, question == null ? "" : question.trim());
+        return render(question, "");
+    }
+
+    public LlmRequest render(String question, String context) {
+        String system = "【角色】" + spec.role()
+                + "\n【任务】" + spec.task()
+                + "\n【格式】" + spec.format();
+        String user = "【" + spec.context() + "】" + safe(context)
+                + "\n【用户问题】" + safe(question);
+        return new LlmRequest(system, user);
+    }
+
+    private static String safe(String value) {
+        return value == null ? "" : value.trim();
     }
 }
