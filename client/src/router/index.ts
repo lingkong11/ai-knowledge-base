@@ -7,10 +7,10 @@
  * - /knowledge, /documents, /chat, /settings：需登录
  * - /admin/**：需登录 + ADMIN 角色
  */
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useUserStore } from '../stores/user'
 
-const routes = [
+const routes: RouteRecordRaw[] = [
   {
     path: '/login',
     name: 'Login',

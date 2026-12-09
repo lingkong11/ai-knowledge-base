@@ -100,7 +100,7 @@ import { ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Folder, UserFilled } from '@element-plus/icons-vue'
 import { permissionApi } from '@/api/knowledge'
-import { adminApi } from '@/api/admin'
+import * as adminApi from '@/api/admin'
 
 const props = defineProps<{
   modelValue: boolean
@@ -108,7 +108,7 @@ const props = defineProps<{
   currentUserId: string
 }>()
 
-const emit = defineEmits<['update:modelValue']>()
+const emit = defineEmits<{ 'update:modelValue': [val: boolean] }>()
 
 const visible = computed({
   get: () => props.modelValue,
