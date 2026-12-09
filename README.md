@@ -26,12 +26,29 @@ curl http://localhost:8080/api/health   # {"status":"UP"}
 
 前置：本地 PostgreSQL（含 pgvector 扩展）与 MinIO，或仅跑后端用 H2 冒烟测试。
 
+必须先在仓库根点源加载 `.env`，否则 `application.yml:8` 的 `datasource.url` 会取默认值
+`jdbc:postgresql://postgres:5432/...`（容器内部主机名，本机解析不到），Hibernate 启动即报
+`JDBCConnectionException: Unable to open JDBC Connection for DDL execution`。
+`.env` 里 `SPRING_DATASOURCE_URL` 原生启动须指向 `localhost:5432`，compose 场景才用 `postgres:5432`。
+
+**PowerShell（原生启动，仓库根执行）：**
+
+```powershell
+. .\scripts\load-env.ps1     # 点源执行，不能写成 .\scripts\load-env.ps1
+cd server
+mvn spring-boot:run
+```
+
+**打包后运行：**
+
 ```bash
-# 后端
 mvn -f server/pom.xml -DskipTests package
 java -jar server/target/knowledge-base-1.0.0.jar
+```
 
-# 前端
+**前端（必须在 client 目录，npm 不会向下查找）：**
+
+```bash
 cd client && npm install && npm run dev
 ```
 
