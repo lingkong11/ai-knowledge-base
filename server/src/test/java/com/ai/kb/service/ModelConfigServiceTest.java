@@ -71,6 +71,101 @@ class ModelConfigServiceTest {
         assertFalse(vo.contains(full));
     }
 
+    // ── 加解密往返 ──
+
+    @Test
+    void encryptDecryptRoundTrip() {
+        String plain = "sk-very-secret-key-value";
+        String encrypted = encrypt(plain);
+        assertNotEquals(plain, encrypted);
+        String decrypted = (String) invoke("decrypt", encrypted);
+        assertEquals(plain, decrypted);
+    }
+
+    @Test
+    void decryptHandlesNullOrBlank() {
+        assertEquals("", invoke("decrypt", null));
+        assertEquals("", invoke("decrypt", ""));
+    }
+
+    @Test
+    void decryptReturnsEmptyOnCorruptedCipher() {
+        assertEquals("", invoke("decrypt", "not-base64!!!"));
+    }
+
+    @Test
+    void shortKeyIsMaskedAsStars() {
+        var c = service.current();
+        c.setLlmApiKeyEncrypted(encrypt("abcd"));
+        assertEquals("****", service.toVo(c).get("llmApiKeyMasked"));
+    }
+
+    @Test
+    void llmAndEmbeddingKeysReadDecrypted() {
+        var c = service.current();
+        c.setLlmApiKeyEncrypted(encrypt("sk-llm-key"));
+        c.setEmbeddingApiKeyEncrypted(encrypt("sk-emb-key"));
+        ReflectionTestUtils.setField(service, "cache", c);
+        assertEquals("sk-llm-key", service.llmKey());
+        assertEquals("sk-emb-key", service.embeddingKey());
+    }
+
+    // ── update 分支 ──
+
+    @Test
+    void updateSwitchesProviderAndAppliesPreset() {
+        var repo = (ModelConfigRepository) ReflectionTestUtils.getField(service, "repository");
+        Mockito.when(repo.findById(1L)).thenReturn(java.util.Optional.empty());
+        ReflectionTestUtils.setField(service, "cache", null);
+        var req = new com.ai.kb.entity.ModelConfig();
+        req.setLlmProvider("bailian");
+        req.setEmbeddingProvider("openai");
+
+        service.update(req);
+
+        var c = service.current();
+        assertEquals("bailian", c.getLlmProvider());
+        assertEquals("https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions", c.getLlmApiUrl());
+        assertEquals("qwen-plus", c.getLlmModel());
+        assertEquals("openai", c.getEmbeddingProvider());
+        assertEquals(1536, c.getEmbeddingDimension());
+        Mockito.verify(repo).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void updateKeepsExplicitUrlModelAndRagTopK() {
+        var repo = (ModelConfigRepository) ReflectionTestUtils.getField(service, "repository");
+        Mockito.when(repo.findById(1L)).thenReturn(java.util.Optional.empty());
+        ReflectionTestUtils.setField(service, "cache", null);
+        var req = new com.ai.kb.entity.ModelConfig();
+        req.setLlmProvider("deepseek");
+        req.setLlmApiUrl("https://custom.example/v1");
+        req.setLlmModel("custom-model");
+        req.setRagTopK(9);
+
+        service.update(req);
+
+        var c = service.current();
+        assertEquals("https://custom.example/v1", c.getLlmApiUrl());
+        assertEquals("custom-model", c.getLlmModel());
+        assertEquals(9, c.getRagTopK());
+    }
+
+    @Test
+    void updateIgnoresBlankKeys() {
+        var repo = (ModelConfigRepository) ReflectionTestUtils.getField(service, "repository");
+        Mockito.when(repo.findById(1L)).thenReturn(java.util.Optional.empty());
+        ReflectionTestUtils.setField(service, "cache", null);
+        var req = new com.ai.kb.entity.ModelConfig();
+        req.setLlmApiKey("   ");
+        req.setEmbeddingApiKey("");
+
+        service.update(req);
+
+        assertNull(service.current().getLlmApiKeyEncrypted());
+        assertNull(service.current().getEmbeddingApiKeyEncrypted());
+    }
+
     private String encrypt(String plain) {
         return (String) invoke("encrypt", plain);
     }
