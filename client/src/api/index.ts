@@ -12,14 +12,23 @@ import axios from 'axios'
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 
 // ─── Axios 实例 ────────────────────────────────────────────────
-const api = axios.create({
+// 响应拦截器会把 { code, data, message } 解包为 data，故方法返回 Promise<T> 而非 AxiosResponse。
+type UnwrappedApi = {
+  get<T = any>(url: string, config?: any): Promise<T>
+  post<T = any>(url: string, data?: any, config?: any): Promise<T>
+  put<T = any>(url: string, data?: any, config?: any): Promise<T>
+  patch<T = any>(url: string, data?: any, config?: any): Promise<T>
+  delete<T = any>(url: string, config?: any): Promise<T>
+}
+
+const http = axios.create({
   baseURL: API_BASE_URL,
   timeout: 60000,
   headers: { 'Content-Type': 'application/json' }
 })
 
 // ─── 请求拦截器：自动附加 Token ─────────────────────────────────
-api.interceptors.request.use(
+http.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('accessToken')
     if (token) {
@@ -31,7 +40,7 @@ api.interceptors.request.use(
 )
 
 // ─── 响应拦截器：统一处理错误 ───────────────────────────────────
-api.interceptors.response.use(
+http.interceptors.response.use(
   (response) => {
     // 解包 ApiResponse 格式：{ code, data, message }
     const payload = response.data
@@ -70,6 +79,8 @@ api.interceptors.response.use(
     return Promise.reject(new Error(message))
   }
 )
+
+const api = http as unknown as UnwrappedApi
 
 // ═══════════════════════════════════════════════════════════════════
 // 认证 API

@@ -58,7 +58,7 @@ const recommendations = ref<any[]>([])
 const title = props.title || (props.type === 'hot' ? '热门文档' : props.type === 'personalized' ? '为你推荐' : '全站热门')
 
 const loadRecommendations = async () => {
-  if (!props.kbId && (props.type === 'hot' || props.type === 'search')) {
+  if (!props.kbId && props.type === 'hot') {
     return
   }
 

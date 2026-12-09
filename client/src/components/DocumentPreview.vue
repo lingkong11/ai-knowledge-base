@@ -134,8 +134,9 @@ const renderedMarkdown = computed(() => {
   if (!content.value) return ''
   const html = marked(content.value, {
     breaks: true,
-    gfm: true
-  })
+    gfm: true,
+    async: false
+  }) as string
   return DOMPurify.sanitize(html)
 })
 

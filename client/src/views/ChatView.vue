@@ -210,7 +210,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { knowledgeApi, chatApi, exportApi, streamChat, modelConfigApi } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { marked } from 'marked'
-import { Loading } from '@element-plus/icons-vue'
+import { Loading, ChatDotRound } from '@element-plus/icons-vue'
 
 const chatMainRef = ref<HTMLElement | null>(null)
 
@@ -358,7 +358,8 @@ const sendQuestion = async () => {
   const aiMessage = {
     role: 'ASSISTANT',
     content: '',
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
+    sources: ''
   }
   messages.value.push(aiMessage)
 
@@ -404,7 +405,8 @@ const sendMultiKbQuestion = async () => {
   const aiMessage = {
     role: 'ASSISTANT',
     content: '',
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
+    sources: ''
   }
   messages.value.push(aiMessage)
 
