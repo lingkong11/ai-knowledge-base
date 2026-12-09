@@ -56,8 +56,8 @@
       </el-form>
     </el-card>
 
-    <!-- API 配置 -->
-    <el-card class="config-card" shadow="hover">
+    <!-- API 配置：仅管理员可见（后端接口为 ADMIN-only，普通用户调用必 403） -->
+    <el-card class="config-card" shadow="hover" v-if="userStore.isAdmin">
       <template #header>
         <span>AI 接口配置</span>
         <el-tag type="success" size="small">服务端配置 · 即时生效</el-tag>
@@ -111,6 +111,10 @@
         <span>系统信息</span>
       </template>
       <div class="sys-info">
+        <div class="sys-row" v-if="!userStore.isAdmin">
+          <span class="label">当前模型：</span>
+          <span class="value">{{ settings.llmProvider }}</span>
+        </div>
         <div class="sys-row">
           <span class="label">系统版本：</span>
           <span class="value">v2.0.0</span>
@@ -121,7 +125,7 @@
         </div>
         <div class="sys-row">
           <span class="label">向量存储：</span>
-          <span class="value">内存向量（无需外部依赖）</span>
+          <span class="value">PostgreSQL + pgvector（HNSW 索引）</span>
         </div>
         <div class="sys-row">
           <span class="label">数据库：</span>
@@ -181,10 +185,11 @@ const settings = reactive({ ...DEFAULT_SETTINGS })
 // 加载个人信息
 async function loadProfile() {
   try {
+    // 拦截器已解包 {code,data,message}，res 直接是 profile 对象
     const res: any = await profileApi.getProfile()
-    profile.value = res.data
-    profileForm.username = profile.value.username
-    profileForm.email = profile.value.email
+    profile.value = res || {}
+    profileForm.username = profile.value.username || ''
+    profileForm.email = profile.value.email || ''
   } catch (error: any) {
     console.error('加载个人信息失败:', error)
   }
@@ -271,8 +276,8 @@ function formatDate(dateStr: string): string {
 
 async function loadSettings() {
   try {
-    const res: any = await modelConfigApi.get()
-    const cfg = res.data || {}
+    // 拦截器已解包 {code,data,message}，res 直接是配置 VO
+    const cfg: any = await modelConfigApi.get() || {}
     settings.embeddingApiUrl = cfg.embeddingApiUrl || settings.embeddingApiUrl
     settings.embeddingModel = cfg.embeddingModel || settings.embeddingModel
     settings.llmApiUrl = cfg.llmApiUrl || settings.llmApiUrl
@@ -313,9 +318,10 @@ async function saveSettings() {
 
 async function testConnection() {
   try {
+    // 拦截器已解包 {code,data,message}，res 直接是 {provider, configured}
     const res: any = await modelConfigApi.test('llm')
-    ElMessage[res.data?.configured ? 'success' : 'warning'](
-      res.data?.configured ? '密钥已配置（连接测试需在服务端验证）' : '尚未配置密钥，当前为演示模式')
+    ElMessage[res?.configured ? 'success' : 'warning'](
+      res?.configured ? '密钥已配置（连接测试需在服务端验证）' : '尚未配置密钥，当前为演示模式')
   } catch (e: any) {
     ElMessage.error(e.message || '测试失败')
   }
@@ -327,9 +333,22 @@ function resetSettings() {
 }
 
 onMounted(() => {
-  loadSettings()
+  // AI 配置接口仅 ADMIN 可访问：普通用户跳过，避免无谓 403
+  if (userStore.isAdmin) {
+    loadSettings()
+  } else {
+    loadModelStatus()
+  }
   loadProfile()
 })
+
+/** 普通用户只读的模型状态（来自任意登录用户可访问的 status 端点）。 */
+async function loadModelStatus() {
+  try {
+    const status: any = await modelConfigApi.status()
+    settings.llmProvider = status?.llmProvider || settings.llmProvider
+  } catch { /* 状态不可用时保留默认值 */ }
+}
 </script>
 
 <style scoped>
