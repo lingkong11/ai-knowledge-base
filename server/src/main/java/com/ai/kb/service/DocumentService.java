@@ -2,6 +2,7 @@ package com.ai.kb.service;
 
 import com.ai.kb.entity.Document;
 import com.ai.kb.entity.DocumentChunk;
+import com.ai.kb.entity.DocumentStatus;
 import com.ai.kb.repository.DocumentRepository;
 import com.ai.kb.repository.DocumentChunkRepository;
 import lombok.RequiredArgsConstructor;
@@ -61,7 +62,7 @@ public class DocumentService {
         doc.setFileName(file.getOriginalFilename());
         doc.setFileType(getFileType(file.getOriginalFilename()));
         doc.setFileSize(file.getSize());
-        doc.setStatus("PENDING");
+        doc.setStatus(DocumentStatus.PENDING);
         
         doc = documentRepository.save(doc);
         
@@ -82,13 +83,12 @@ public class DocumentService {
         try {
             // 将文件内容读取为字节数组，避免InputStream关闭问题
             byte[] content = file.getBytes();
-            processDocumentAsync(doc.getId(), content, 
-                knowledgeBaseService.findByIdInternal(knowledgeBaseId).getChunkSize(),
-                knowledgeBaseService.findByIdInternal(knowledgeBaseId).getChunkOverlap());
+            var kb = knowledgeBaseService.findByIdInternal(knowledgeBaseId);
+            processDocumentAsync(doc.getId(), content, kb.getChunkSize(), kb.getChunkOverlap());
         } catch (Exception e) {
             log.error("[时间戳:{}] [阶段:Service] [任务:上传文档] [动作:error] - 文档ID:{} 错误:{}", 
                 System.currentTimeMillis(), doc.getId(), e.getMessage());
-            doc.setStatus("FAILED");
+            doc.setStatus(DocumentStatus.FAILED);
             doc.setErrorMessage("文件读取失败: " + e.getMessage());
             documentRepository.save(doc);
         }
@@ -107,7 +107,7 @@ public class DocumentService {
             .orElseThrow(() -> new RuntimeException("文档不存在: " + documentId));
         
         try {
-            doc.setStatus("PROCESSING");
+            doc.setStatus(DocumentStatus.PROCESSING);
             documentRepository.save(doc);
             
             // 1. 解析文档内容
@@ -149,7 +149,7 @@ public class DocumentService {
             
             // 5. 更新文档状态
             doc.setChunkCount(chunks.size());
-            doc.setStatus("COMPLETED");
+            doc.setStatus(DocumentStatus.COMPLETED);
             documentRepository.save(doc);
             
             // 6. 更新知识库统计
@@ -164,7 +164,7 @@ public class DocumentService {
             log.error("[时间戳:{}] [阶段:Service] [任务:处理文档] [动作:error] - 文档ID:{} 错误:{}", 
                 System.currentTimeMillis(), documentId, e.getMessage());
             
-            doc.setStatus("FAILED");
+            doc.setStatus(DocumentStatus.FAILED);
             doc.setErrorMessage(e.getMessage());
             documentRepository.save(doc);
             
@@ -380,12 +380,8 @@ public class DocumentService {
     private void updateKnowledgeBaseStats(UUID kbId) {
         try {
             long docCount = documentRepository.countByKnowledgeBaseId(kbId);
-            List<Document> docs = documentRepository.findByKnowledgeBaseId(kbId);
-            int chunkCount = docs.stream()
-                .filter(d -> "COMPLETED".equals(d.getStatus()))
-                .mapToInt(Document::getChunkCount)
-                .sum();
-            knowledgeBaseService.updateDocumentStats(kbId, (int) docCount, chunkCount);
+            long chunkCount = documentRepository.sumCompletedChunks(kbId);
+            knowledgeBaseService.updateDocumentStats(kbId, (int) docCount, (int) chunkCount);
         } catch (Exception e) {
             log.error("[时间戳:{}] [阶段:Service] [任务:更新统计] [动作:error] - KB:{} 错误:{}", 
                 System.currentTimeMillis(), kbId, e.getMessage());
@@ -549,16 +545,18 @@ public class DocumentService {
 
         Map<String, Long> statusMap = new HashMap<>();
         for (Object[] row : statusCounts) {
-            String status = (String) row[0];
-            Long count = (Long) row[1];
-            statusMap.put(status, count);
+            // 聚合查询返回枚举（converter autoApply），兼容驱动返回字符串的方言
+            DocumentStatus status = row[0] instanceof DocumentStatus ds
+                    ? ds : DocumentStatus.fromDb(String.valueOf(row[0]));
+            Long count = ((Number) row[1]).longValue();
+            statusMap.put(status.name(), count);
         }
 
         return Map.of(
                 "total", total,
-                "processing", statusMap.getOrDefault("PROCESSING", 0L),
-                "indexed", statusMap.getOrDefault("INDEXED", 0L),
-                "failed", statusMap.getOrDefault("FAILED", 0L)
+                "processing", statusMap.getOrDefault(DocumentStatus.PROCESSING.name(), 0L),
+                "indexed", statusMap.getOrDefault(DocumentStatus.COMPLETED.name(), 0L),
+                "failed", statusMap.getOrDefault(DocumentStatus.FAILED.name(), 0L)
         );
     }
 }

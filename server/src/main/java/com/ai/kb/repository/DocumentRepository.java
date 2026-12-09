@@ -1,6 +1,7 @@
 package com.ai.kb.repository;
 
 import com.ai.kb.entity.Document;
+import com.ai.kb.entity.DocumentStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -13,7 +14,7 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
     
     List<Document> findByKnowledgeBaseId(UUID knowledgeBaseId);
     
-    List<Document> findByKnowledgeBaseIdAndStatus(UUID knowledgeBaseId, String status);
+    List<Document> findByKnowledgeBaseIdAndStatus(UUID knowledgeBaseId, DocumentStatus status);
     
     long countByKnowledgeBaseId(UUID knowledgeBaseId);
 
@@ -34,4 +35,12 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
      */
     @Query("SELECT d.status, COUNT(d) FROM Document d WHERE d.knowledgeBaseId = :kbId GROUP BY d.status")
     List<Object[]> countByStatusGrouped(@Param("kbId") UUID kbId);
+
+    /**
+     * 聚合已完成任务切片数，避免在 Java 内存遍历全部文档。
+     * COALESCE 保证空知识库返回 0 而非 null。
+     */
+    @Query("SELECT COALESCE(SUM(d.chunkCount), 0) FROM Document d " +
+           "WHERE d.knowledgeBaseId = :kbId AND d.status = com.ai.kb.entity.DocumentStatus.COMPLETED")
+    long sumCompletedChunks(@Param("kbId") UUID kbId);
 }

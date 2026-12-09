@@ -36,7 +36,7 @@ public class Document {
     private Integer chunkCount = 0;
     
     @Column(length = 20)
-    private String status = "PENDING"; // PENDING/PROCESSING/COMPLETED/FAILED
+    private DocumentStatus status = DocumentStatus.PENDING;
     
     @Column(name = "error_message", columnDefinition = "TEXT")
     private String errorMessage;
