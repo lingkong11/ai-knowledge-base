@@ -37,8 +37,8 @@ public class ProfileController {
     public ApiResponse<Map<String, Object>> getProfile(@AuthenticationPrincipal User user) {
         log.info("[Profile Controller] GET /api/profile - user:{}", user.getUsername());
 
-        User fullUser = userRepository.findById(user.getId())
-            .orElseThrow(() -> new RuntimeException("用户不存在"));
+        // principal 由 JWT filter 从数据库加载，已是最新完整实体
+        User fullUser = user;
 
         Map<String, Object> profile = new HashMap<>();
         profile.put("id", fullUser.getId());
@@ -64,8 +64,7 @@ public class ProfileController {
 
         log.info("[Profile Controller] PUT /api/profile - user:{}", user.getUsername());
 
-        User fullUser = userRepository.findById(user.getId())
-            .orElseThrow(() -> new RuntimeException("用户不存在"));
+        User fullUser = requireCurrentUser(user);
 
         // 更新邮箱
         if (request.getEmail() != null && !request.getEmail().isBlank()) {
@@ -103,8 +102,7 @@ public class ProfileController {
 
         log.info("[Profile Controller] PUT /api/profile/password - user:{}", user.getUsername());
 
-        User fullUser = userRepository.findById(user.getId())
-            .orElseThrow(() -> new RuntimeException("用户不存在"));
+        User fullUser = requireCurrentUser(user);
 
         // 验证旧密码
         if (!passwordEncoder.matches(request.getOldPassword(), fullUser.getPassword())) {
@@ -148,5 +146,11 @@ public class ProfileController {
         stats.put("lastActivityAt", user.getLastLoginAt());
 
         return ApiResponse.success(stats);
+    }
+
+    /** 更新/密码操作需要数据库托管实体，统一在此加载。 */
+    private User requireCurrentUser(User principal) {
+        return userRepository.findById(principal.getId())
+            .orElseThrow(() -> new RuntimeException("用户不存在"));
     }
 }

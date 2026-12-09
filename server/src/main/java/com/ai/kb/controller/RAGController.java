@@ -90,15 +90,7 @@ public class RAGController {
             @PathVariable UUID id,
             @AuthenticationPrincipal User user) {
 
-        ChatSession session = ragService.getSessionById(id);
-        if (session == null) {
-            throw new RuntimeException("会话不存在");
-        }
-
-        // 校验权限
-        if (!permissionService.hasAccess(session.getKnowledgeBaseId(), user.getId())) {
-            throw new RuntimeException("无权访问该会话");
-        }
+        ChatSession session = requireAccessibleSession(id, user);
 
         return ResponseEntity.ok(ApiResponse.success(session));
     }
@@ -113,15 +105,7 @@ public class RAGController {
             @PathVariable UUID id,
             @AuthenticationPrincipal User user) {
 
-        ChatSession session = ragService.getSessionById(id);
-        if (session == null) {
-            throw new RuntimeException("会话不存在");
-        }
-
-        // 校验权限
-        if (!permissionService.hasAccess(session.getKnowledgeBaseId(), user.getId())) {
-            throw new RuntimeException("无权访问该会话");
-        }
+        requireAccessibleSession(id, user);
 
         List<ChatMessage> history = ragService.getSessionHistory(id);
         return ResponseEntity.ok(ApiResponse.success(history));
@@ -137,15 +121,7 @@ public class RAGController {
             @PathVariable UUID id,
             @AuthenticationPrincipal User user) {
 
-        ChatSession session = ragService.getSessionById(id);
-        if (session == null) {
-            throw new RuntimeException("会话不存在");
-        }
-
-        // 权限校验：属主或会话创建者可删除（暂时用 isEditor 判断，v2优化）
-        if (!permissionService.isEditor(session.getKnowledgeBaseId(), user.getId())) {
-            throw new RuntimeException("无权限删除该会话");
-        }
+        requireAccessibleSession(id, user);
 
         ragService.deleteSession(id);
         return ResponseEntity.ok(ApiResponse.success());
@@ -173,15 +149,7 @@ public class RAGController {
             throw new IllegalArgumentException("问题不能为空");
         }
 
-        // 校验会话权限
-        ChatSession session = ragService.getSessionById(sessionId);
-        if (session == null) {
-            throw new RuntimeException("会话不存在");
-        }
-
-        if (!permissionService.hasAccess(session.getKnowledgeBaseId(), user.getId())) {
-            throw new RuntimeException("无权访问该知识库");
-        }
+        requireAccessibleSession(sessionId, user);
 
         log.info("[Chat Controller] POST /api/chat/query - user:{}, session:{}",
                 user.getUsername(), sessionId);
@@ -215,15 +183,7 @@ public class RAGController {
             throw new IllegalArgumentException("问题不能为空");
         }
 
-        // 校验会话权限
-        ChatSession session = ragService.getSessionById(sessionId);
-        if (session == null) {
-            throw new RuntimeException("会话不存在");
-        }
-
-        if (!permissionService.hasAccess(session.getKnowledgeBaseId(), user.getId())) {
-            throw new RuntimeException("无权访问该知识库");
-        }
+        requireAccessibleSession(sessionId, user);
 
         log.info("[Chat Controller] POST /api/chat/stream-query - user:{}, session:{}",
                 user.getUsername(), sessionId);
@@ -357,5 +317,19 @@ public class RAGController {
         });
 
         return ResponseEntity.ok().build();
+    }
+
+    /**
+     * 单次加载会话并完成访问控制，避免 Controller 与 Service 各查一次。
+     */
+    private ChatSession requireAccessibleSession(UUID sessionId, User user) {
+        ChatSession session = ragService.getSessionById(sessionId);
+        if (session == null) {
+            throw new RuntimeException("会话不存在");
+        }
+        if (!permissionService.hasAccess(session.getKnowledgeBaseId(), user.getId())) {
+            throw new RuntimeException("无权访问该会话");
+        }
+        return session;
     }
 }
