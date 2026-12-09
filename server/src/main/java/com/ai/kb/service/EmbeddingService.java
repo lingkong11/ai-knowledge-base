@@ -25,17 +25,12 @@ import java.util.*;
 @Service
 public class EmbeddingService {
     
-    @Value("${embedding.api.url:https://api.openai.com/v1/embeddings}")
-    private String embeddingApiUrl;
-    
-    @Value("${embedding.api.key:}")
-    private String embeddingApiKey;
-    
-    @Value("${embedding.model:text-embedding-ada-002}")
-    private String embeddingModel;
-    
-    @Value("${embedding.provider:openai}")
-    private String embeddingProvider;
+    private final ModelConfigService modelConfigService;
+
+    private String embeddingApiUrl() { return modelConfigService.current().getEmbeddingApiUrl(); }
+    private String embeddingApiKey() { return modelConfigService.embeddingKey(); }
+    private String embeddingModel() { return modelConfigService.current().getEmbeddingModel(); }
+    private int embeddingDimension() { return modelConfigService.current().getEmbeddingDimension(); }
     
     @Value("${rag.top-k:5}")
     private int topK;
@@ -54,7 +49,8 @@ public class EmbeddingService {
         "deepseek-embed", 1536
     );
     
-    public EmbeddingService() {
+    public EmbeddingService(ModelConfigService modelConfigService) {
+        this.modelConfigService = modelConfigService;
         this.restTemplate = new RestTemplate();
         this.objectMapper = new ObjectMapper();
     }
@@ -63,7 +59,7 @@ public class EmbeddingService {
      * Get vector dimension
      */
     public int getVectorDimension() {
-        return DIMENSION_MAP.getOrDefault(embeddingModel, 1536);
+        return embeddingDimension();
     }
     
     /**
@@ -93,23 +89,23 @@ public class EmbeddingService {
      */
     private List<Float> generateEmbedding(String text) {
         // If no API key, use mock vectors
-        if (embeddingApiKey == null || embeddingApiKey.isEmpty()) {
+        if (embeddingApiKey().isEmpty()) {
             return generateMockEmbedding(text);
         }
         
         try {
             Map<String, Object> requestBody = new HashMap<>();
-            requestBody.put("model", embeddingModel);
+            requestBody.put("model", embeddingModel());
             requestBody.put("input", text);
             
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(embeddingApiKey);
+            headers.setBearerAuth(embeddingApiKey());
             
             HttpEntity<Map<String, Object>> request = new HttpEntity<>(requestBody, headers);
             
             ResponseEntity<String> response = restTemplate.postForEntity(
-                embeddingApiUrl, request, String.class);
+                embeddingApiUrl(), request, String.class);
             
             JsonNode root = objectMapper.readTree(response.getBody());
             JsonNode data = root.get("data");

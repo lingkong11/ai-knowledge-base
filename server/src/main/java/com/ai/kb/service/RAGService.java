@@ -36,18 +36,10 @@ public class RAGService {
     private final ChatMessageRepository messageRepository;
     private final EmbeddingService embeddingService;
     private final StatisticsService statisticsService;
+    private final ModelConfigService modelConfigService;
     private final RestTemplate restTemplate;
     private final WebClient webClient;
     private final ObjectMapper objectMapper;
-
-    @Value("${llm.api.url:https://api.deepseek.com/v1/chat/completions}")
-    private String llmApiUrl;
-
-    @Value("${llm.api.key:}")
-    private String llmApiKey;
-
-    @Value("${llm.model:deepseek-chat}")
-    private String llmModel;
 
     @Value("${llm.temperature:0.7}")
     private double temperature;
@@ -55,8 +47,10 @@ public class RAGService {
     @Value("${llm.max_tokens:2000}")
     private int maxTokens;
 
-    @Value("${llm.provider:deepseek}")
-    private String llmProvider;
+    private String llmApiUrl() { return modelConfigService.current().getLlmApiUrl(); }
+    private String llmApiKey() { return modelConfigService.llmKey(); }
+    private String llmModel() { return modelConfigService.current().getLlmModel(); }
+    private String llmProvider() { return modelConfigService.current().getLlmProvider(); }
 
     @Value("${rag.top-k:5}")
     private int topK;
@@ -67,11 +61,13 @@ public class RAGService {
     public RAGService(ChatSessionRepository sessionRepository,
                       ChatMessageRepository messageRepository,
                       EmbeddingService embeddingService,
-                      StatisticsService statisticsService) {
+                      StatisticsService statisticsService,
+                      ModelConfigService modelConfigService) {
         this.sessionRepository = sessionRepository;
         this.messageRepository = messageRepository;
         this.embeddingService = embeddingService;
         this.statisticsService = statisticsService;
+        this.modelConfigService = modelConfigService;
         this.restTemplate = new RestTemplate();
         this.webClient = WebClient.builder()
                 .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(2 * 1024 * 1024))
@@ -173,7 +169,7 @@ public class RAGService {
 
     /** 首字节延迟取决于是否先取全文：此实现逐 delta 回调，失败才降级同步。 */
     private void streamGenerateAnswer(String prompt, ChunkConsumer consumer) {
-        if (llmApiKey == null || llmApiKey.isEmpty()) {
+        if (llmApiKey().isEmpty()) {
             String demo = "您好！我是 AI 知识库助手。\n\n当前为演示模式：未配置 LLM API 密钥，"
                     + "回答为模拟内容。请在「模型与配置」中切换 DeepSeek 或百炼以启用真实问答。";
             for (int i = 0; i < demo.length(); i++) {
@@ -184,7 +180,7 @@ public class RAGService {
         }
 
         Map<String, Object> body = new HashMap<>();
-        body.put("model", llmModel);
+        body.put("model", llmModel());
         body.put("messages", List.of(
                 Map.of("role", "system", "content", "You are a professional knowledge base assistant."),
                 Map.of("role", "user", "content", prompt)));
@@ -195,8 +191,8 @@ public class RAGService {
         StringBuilder sseBuffer = new StringBuilder();
         try {
             Flux<String> lines = webClient.post()
-                    .uri(llmApiUrl)
-                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + llmApiKey)
+                    .uri(llmApiUrl())
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + llmApiKey())
                     .contentType(MediaType.APPLICATION_JSON)
                     .accept(MediaType.TEXT_EVENT_STREAM)
                     .bodyValue(body)
@@ -437,7 +433,7 @@ public class RAGService {
      */
     private String generateAnswer(String prompt) {
         // If no API key, return mock answer
-        if (llmApiKey == null || llmApiKey.isEmpty()) {
+        if (llmApiKey().isEmpty()) {
             return generateMockAnswer(prompt);
         }
 
@@ -446,12 +442,12 @@ public class RAGService {
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(llmApiKey);
+            headers.setBearerAuth(llmApiKey());
 
             HttpEntity<Map<String, Object>> request = new HttpEntity<>(requestBody, headers);
 
             ResponseEntity<String> response = restTemplate.postForEntity(
-                llmApiUrl, request, String.class);
+                llmApiUrl(), request, String.class);
 
             return parseLLMResponse(response.getBody());
 
@@ -481,11 +477,11 @@ public class RAGService {
         messages.add(userMsg);
 
         requestBody.put("messages", messages);
-        requestBody.put("model", llmModel);
+        requestBody.put("model", llmModel());
         requestBody.put("temperature", temperature);
         requestBody.put("max_tokens", maxTokens);
 
-        if ("deepseek".equals(llmProvider)) {
+        if ("deepseek".equals(llmProvider())) {
             requestBody.put("stream", false);
         }
 
