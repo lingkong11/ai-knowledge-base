@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.2.0</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -52,7 +52,7 @@
         <!-- AOP：操作日志切面依赖 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-aop</artifactId>
+            <artifactId>spring-boot-starter-aspectj</artifactId>
         </dependency>
 
         <!-- ─── PostgreSQL ───────────────────────────────────────────── -->
@@ -117,6 +117,13 @@
             <version>8.5.7</version>
         </dependency>
 
+        <!-- ─── Spring AI Alibaba（百炼 DashScope 原生协议） ──────────── -->
+        <dependency>
+            <groupId>com.alibaba.cloud.ai</groupId>
+            <artifactId>spring-ai-alibaba-starter-dashscope</artifactId>
+            <version>2.1.0.1</version>
+        </dependency>
+
         <!-- ─── 工具类 ───────────────────────────────────────────────── -->
         <dependency>
             <groupId>cn.hutool</groupId>
@@ -130,9 +137,16 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Boot 4：安全测试改用官方 starter，确保 @WithMockUser 接入自动配置的 MockMvc -->
         <dependency>
-            <groupId>org.springframework.security</groupId>
-            <artifactId>spring-security-test</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Boot 4：WebMvcTest 拆到独立模块，starter-test 不再传递引入 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-webmvc-test</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- H2 内存数据库（测试用） -->
