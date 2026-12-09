@@ -17,7 +17,8 @@ class RAGServiceStreamParseTest {
             Mockito.mock(ChatSessionRepository.class),
             Mockito.mock(ChatMessageRepository.class),
             Mockito.mock(EmbeddingService.class),
-            Mockito.mock(StatisticsService.class));
+            Mockito.mock(StatisticsService.class),
+            Mockito.mock(ModelConfigService.class));
 
     private String extract(String payload) throws Exception {
         Method m = RAGService.class.getDeclaredMethod("extractDelta", String.class);

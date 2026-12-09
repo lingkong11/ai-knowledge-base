@@ -60,7 +60,7 @@
     <el-card class="config-card" shadow="hover">
       <template #header>
         <span>AI 接口配置</span>
-        <el-tag type="info" size="small">保存到浏览器本地</el-tag>
+        <el-tag type="success" size="small">服务端配置 · 即时生效</el-tag>
       </template>
       <el-form :model="settings" label-width="150px">
         <el-divider content-position="left">Embedding 配置</el-divider>
@@ -68,7 +68,7 @@
           <el-input v-model="settings.embeddingApiUrl" placeholder="https://api.openai.com/v1/embeddings" />
         </el-form-item>
         <el-form-item label="API 密钥">
-          <el-input v-model="settings.embeddingApiKey" type="password" show-password placeholder="sk-..." />
+          <el-input v-model="settings.embeddingApiKey" type="password" show-password placeholder="留空表示不修改密钥" />
         </el-form-item>
         <el-form-item label="模型">
           <el-input v-model="settings.embeddingModel" placeholder="text-embedding-ada-002" />
@@ -79,7 +79,7 @@
           <el-input v-model="settings.llmApiUrl" placeholder="https://api.deepseek.com/v1/chat/completions" />
         </el-form-item>
         <el-form-item label="API 密钥">
-          <el-input v-model="settings.llmApiKey" type="password" show-password placeholder="sk-..." />
+          <el-input v-model="settings.llmApiKey" type="password" show-password placeholder="留空表示不修改密钥" />
         </el-form-item>
         <el-form-item label="模型">
           <el-input v-model="settings.llmModel" placeholder="deepseek-chat" />
@@ -99,6 +99,7 @@
 
         <el-form-item>
           <el-button type="primary" @click="saveSettings">保存配置</el-button>
+          <el-button @click="testConnection">测试连接</el-button>
           <el-button @click="resetSettings">重置</el-button>
         </el-form-item>
       </el-form>
@@ -139,7 +140,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
-import { profileApi } from '@/api'
+import { profileApi, modelConfigApi } from '@/api'
 
 const userStore = useUserStore()
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
@@ -169,7 +170,10 @@ const DEFAULT_SETTINGS = {
   llmApiKey: '',
   llmModel: 'deepseek-chat',
   llmProvider: 'deepseek',
-  ragTopK: 5
+  embeddingProvider: 'openai',
+  ragTopK: 5,
+  llmApiKeyMasked: '',
+  embeddingApiKeyMasked: ''
 }
 
 const settings = reactive({ ...DEFAULT_SETTINGS })
@@ -265,24 +269,61 @@ function formatDate(dateStr: string): string {
   return date.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
 }
 
-function loadSettings() {
+async function loadSettings() {
   try {
-    const saved = localStorage.getItem('kb-settings')
-    if (saved) {
-      Object.assign(settings, JSON.parse(saved))
-    }
-  } catch { /* ignore */ }
+    const res: any = await modelConfigApi.get()
+    const cfg = res.data || {}
+    settings.embeddingApiUrl = cfg.embeddingApiUrl || settings.embeddingApiUrl
+    settings.embeddingModel = cfg.embeddingModel || settings.embeddingModel
+    settings.llmApiUrl = cfg.llmApiUrl || settings.llmApiUrl
+    settings.llmModel = cfg.llmModel || settings.llmModel
+    settings.llmProvider = cfg.llmProvider || settings.llmProvider
+    settings.ragTopK = cfg.ragTopK || settings.ragTopK
+    settings.embeddingApiKey = ''
+    settings.llmApiKey = ''
+    if (cfg.llmKeyConfigured) settings.llmApiKeyMasked = cfg.llmApiKeyMasked
+    if (cfg.embeddingKeyConfigured) settings.embeddingApiKeyMasked = cfg.embeddingApiKeyMasked
+  } catch (e: any) {
+    ElMessage.warning(e.message || '无法加载服务端配置，显示默认值')
+  }
 }
 
-function saveSettings() {
-  localStorage.setItem('kb-settings', JSON.stringify({ ...settings }))
-  ElMessage.success('配置已保存（仅保存在本浏览器）')
+async function saveSettings() {
+  try {
+    const payload: Record<string, unknown> = {
+      llmProvider: settings.llmProvider,
+      llmApiUrl: settings.llmApiUrl,
+      llmModel: settings.llmModel,
+      embeddingProvider: settings.embeddingProvider,
+      embeddingApiUrl: settings.embeddingApiUrl,
+      embeddingModel: settings.embeddingModel,
+      ragTopK: settings.ragTopK
+    }
+    if (settings.llmApiKey) payload.llmApiKey = settings.llmApiKey
+    if (settings.embeddingApiKey) payload.embeddingApiKey = settings.embeddingApiKey
+    await modelConfigApi.update(payload)
+    settings.llmApiKey = ''
+    settings.embeddingApiKey = ''
+    ElMessage.success('配置已保存到服务端，即时生效（无需重启）')
+    await loadSettings()
+  } catch (e: any) {
+    ElMessage.error(e.message || '保存失败')
+  }
+}
+
+async function testConnection() {
+  try {
+    const res: any = await modelConfigApi.test('llm')
+    ElMessage[res.data?.configured ? 'success' : 'warning'](
+      res.data?.configured ? '密钥已配置（连接测试需在服务端验证）' : '尚未配置密钥，当前为演示模式')
+  } catch (e: any) {
+    ElMessage.error(e.message || '测试失败')
+  }
 }
 
 function resetSettings() {
   Object.assign(settings, DEFAULT_SETTINGS)
-  localStorage.removeItem('kb-settings')
-  ElMessage.info('配置已重置为默认值')
+  ElMessage.info('已重置为默认值，点击保存后生效')
 }
 
 onMounted(() => {

@@ -426,3 +426,12 @@ export const recommendationApi = {
 
 // ─── 导出 Axios 实例（用于特殊需求如文件下载）───────────────────
 export { api }
+
+// ═══════════════════════════════════════════════════════════════════
+// 模型配置 API（仅 ADMIN）
+// ═══════════════════════════════════════════════════════════════════
+export const modelConfigApi = {
+  get: () => api.get('/admin/model-config'),
+  update: (config: Record<string, unknown>) => api.put('/admin/model-config', config),
+  test: (type: 'llm' | 'embedding') => api.post('/admin/model-config/test', { type })
+}
