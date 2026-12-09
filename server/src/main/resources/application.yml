@@ -1,12 +1,12 @@
 server:
-  port: 8081
+  port: ${SERVER_PORT:8080}
 
 spring:
   application:
     name: ai-knowledge-base
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/knowledge_base?stringtype=unspecified
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/knowledge_base?stringtype=unspecified}
     username: postgres
     # 空密码：本地开发使用 trusted 认证（pg_hba.conf）
     password: ${POSTGRES_PASSWORD:}
