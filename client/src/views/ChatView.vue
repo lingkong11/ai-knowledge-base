@@ -505,10 +505,10 @@ watch(messages, () => {
 
 async function loadModelStatus() {
   try {
-    const res: any = await modelConfigApi.get()
+    const res: any = await modelConfigApi.status()
     const cfg = res.data || {}
-    isDemoMode.value = !cfg.llmKeyConfigured || cfg.llmProvider === 'mock'
-  } catch { /* 非管理员看不到配置，按已配置处理 */ }
+    isDemoMode.value = cfg.demoMode ?? (!cfg.llmKeyConfigured || cfg.llmProvider === 'mock')
+  } catch { /* 状态接口不可用时按已配置处理，避免误报演示模式 */ }
 }
 
 onMounted(() => {

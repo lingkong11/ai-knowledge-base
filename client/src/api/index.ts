@@ -439,9 +439,10 @@ export const recommendationApi = {
 export { api }
 
 // ═══════════════════════════════════════════════════════════════════
-// 模型配置 API（仅 ADMIN）
+// 模型配置 API：status 任意登录用户可读；其余仅 ADMIN
 // ═══════════════════════════════════════════════════════════════════
 export const modelConfigApi = {
+  status: () => api.get('/model-config/status'),
   get: () => api.get('/admin/model-config'),
   update: (config: Record<string, unknown>) => api.put('/admin/model-config', config),
   test: (type: 'llm' | 'embedding') => api.post('/admin/model-config/test', { type })
