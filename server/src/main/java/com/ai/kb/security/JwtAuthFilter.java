@@ -49,6 +49,18 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private final JwtUtils jwtUtils;
     private final UserRepository userRepository;
 
+    /**
+     * SSE（SseEmitter）完成后容器会触发 ASYNC dispatch，请求重新进入安全过滤器链。
+     * OncePerRequestFilter 默认跳过 ASYNC 分发，导致 SecurityContext 为空，
+     * AuthorizationFilter 判定匿名访问抛 AccessDeniedException；此时 SSE 响应已 committed，
+     * 无法回写 403，最终抛出 "response is already committed"。
+     * 覆盖此方法让 JWT 认证在 ASYNC dispatch 时重新执行。
+     */
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
+
     @Override
     protected void doFilterInternal(
             @NonNull HttpServletRequest request,
