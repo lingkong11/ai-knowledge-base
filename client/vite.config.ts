@@ -13,7 +13,8 @@ export default defineConfig({
     port: 3000,
     proxy: {
       '/api': {
-        target: 'http://localhost:8081',
+        // 与后端 SERVER_PORT 默认值、Dockerfile EXPOSE、nginx proxy_pass 保持一致（统一 8080）
+        target: 'http://localhost:8080',
         changeOrigin: true
       }
     }
