@@ -117,10 +117,13 @@
             <version>8.5.7</version>
         </dependency>
 
-        <!-- ─── Spring AI Alibaba（百炼 DashScope 原生协议） ──────────── -->
+        <!-- ─── Spring AI Alibaba（百炼 DashScope 原生协议） ────────────
+             使用纯库而非 starter：项目仅用 DashScopeChatModel 原生 API，
+             密钥由运行时 ModelConfig 提供。starter 会带入 11 个 DashScope
+             自动配置类，无 spring.ai.dashscope.api-key 时强制建 Bean 导致启动失败。 -->
         <dependency>
             <groupId>com.alibaba.cloud.ai</groupId>
-            <artifactId>spring-ai-alibaba-starter-dashscope</artifactId>
+            <artifactId>spring-ai-alibaba-dashscope</artifactId>
             <version>2.1.0.1</version>
         </dependency>
 
