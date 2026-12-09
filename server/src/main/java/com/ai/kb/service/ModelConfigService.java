@@ -147,6 +147,19 @@ public class ModelConfigService {
                 Map.entry("ragTopK", c.getRagTopK()));
     }
 
+    /**
+     * 构造问答页可见的脱敏状态：仅暴露演示模式判定所需字段。
+     * 不返回 URL/模型名/密钥掩码，避免普通用户获知部署细节。
+     */
+    public Map<String, Object> toStatusVo(ModelConfig c) {
+        boolean keyConfigured = c.getLlmApiKeyEncrypted() != null;
+        String provider = c.getLlmProvider() == null ? "" : c.getLlmProvider();
+        return Map.of(
+                "llmProvider", provider,
+                "llmKeyConfigured", keyConfigured,
+                "demoMode", !keyConfigured || "mock".equals(provider));
+    }
+
     private String mask(String encrypted) {
         if (encrypted == null) return "";
         String plain = decrypt(encrypted);
