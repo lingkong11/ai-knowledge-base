@@ -28,10 +28,22 @@ public class ModelConfigService {
     @Value("${jwt.secret:ai-kb-local-secret-change-me}")
     private String masterSecret;
 
-    @Value("${embedding.api.key:}")
+    @Value("${EMBEDDING_API_KEY:}")
     private String envEmbeddingKey;
-    @Value("${llm.api.key:}")
+    @Value("${EMBEDDING_API_URL:}")
+    private String envEmbeddingUrl;
+    @Value("${EMBEDDING_MODEL:}")
+    private String envEmbeddingModel;
+    @Value("${EMBEDDING_PROVIDER:}")
+    private String envEmbeddingProvider;
+    @Value("${LLM_API_KEY:}")
     private String envLlmKey;
+    @Value("${LLM_API_URL:}")
+    private String envLlmUrl;
+    @Value("${LLM_MODEL:}")
+    private String envLlmModel;
+    @Value("${LLM_PROVIDER:}")
+    private String envLlmProvider;
 
     private volatile ModelConfig cache;
 
@@ -56,19 +68,26 @@ public class ModelConfigService {
 
     private ModelConfig defaults() {
         ModelConfig c = new ModelConfig();
-        ProviderPreset.Llm llm = ProviderPreset.llm("deepseek");
-        ProviderPreset.Emb emb = ProviderPreset.embedding("openai");
-        c.setLlmProvider("deepseek");
-        c.setLlmApiUrl(llm.url());
-        c.setLlmModel(llm.model());
-        c.setEmbeddingProvider("openai");
-        c.setEmbeddingApiUrl(emb.url());
-        c.setEmbeddingModel(emb.model());
+        String llmProvider = valueOr(envLlmProvider, "deepseek");
+        ProviderPreset.Llm llm = ProviderPreset.llm(llmProvider);
+        c.setLlmProvider(llmProvider);
+        c.setLlmApiUrl(valueOr(envLlmUrl, llm.url()));
+        c.setLlmModel(valueOr(envLlmModel, llm.model()));
+
+        String embProvider = valueOr(envEmbeddingProvider, "openai");
+        ProviderPreset.Emb emb = ProviderPreset.embedding(embProvider);
+        c.setEmbeddingProvider(embProvider);
+        c.setEmbeddingApiUrl(valueOr(envEmbeddingUrl, emb.url()));
+        c.setEmbeddingModel(valueOr(envEmbeddingModel, emb.model()));
         c.setEmbeddingDimension(emb.dimension());
         c.setRagTopK(5);
         c.setLlmApiKeyEncrypted(envLlmKey == null || envLlmKey.isBlank() ? null : encrypt(envLlmKey));
         c.setEmbeddingApiKeyEncrypted(envEmbeddingKey == null || envEmbeddingKey.isBlank() ? null : encrypt(envEmbeddingKey));
         return c;
+    }
+
+    private String valueOr(String configured, String fallback) {
+        return configured == null || configured.isBlank() ? fallback : configured;
     }
 
     /** 解密后的密钥；未配置返回空串。 */

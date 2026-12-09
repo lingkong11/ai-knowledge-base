@@ -23,6 +23,37 @@ class ModelConfigServiceTest {
     }
 
     @Test
+    void envProviderAndUrlsBecomeDefaults() {
+        ReflectionTestUtils.setField(service, "envLlmProvider", "bailian");
+        ReflectionTestUtils.setField(service, "envLlmUrl", "https://dashscope.custom/v1/chat");
+        ReflectionTestUtils.setField(service, "envLlmModel", "qwen-max");
+        ReflectionTestUtils.setField(service, "envEmbeddingProvider", "bailian");
+        ReflectionTestUtils.setField(service, "envEmbeddingUrl", "https://dashscope.custom/v1/embeddings");
+        ReflectionTestUtils.setField(service, "envEmbeddingModel", "text-embedding-v3-custom");
+
+        var c = service.current();
+        assertEquals("bailian", c.getLlmProvider());
+        assertEquals("https://dashscope.custom/v1/chat", c.getLlmApiUrl());
+        assertEquals("qwen-max", c.getLlmModel());
+        assertEquals("bailian", c.getEmbeddingProvider());
+        assertEquals("https://dashscope.custom/v1/embeddings", c.getEmbeddingApiUrl());
+        assertEquals("text-embedding-v3-custom", c.getEmbeddingModel());
+        assertEquals(1024, c.getEmbeddingDimension());
+    }
+
+    @Test
+    void envProviderSelectsPresetWhenUrlAndModelBlank() {
+        ReflectionTestUtils.setField(service, "envLlmProvider", "bailian");
+        ReflectionTestUtils.setField(service, "envEmbeddingProvider", "bailian");
+
+        var c = service.current();
+        assertEquals("bailian", c.getLlmProvider());
+        assertEquals("https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions", c.getLlmApiUrl());
+        assertEquals("qwen-plus", c.getLlmModel());
+        assertEquals(1024, c.getEmbeddingDimension());
+    }
+
+    @Test
     void masksKeyLeavingOnlyLastFour() {
         var c = service.current();
         c.setLlmApiKeyEncrypted(encrypt("sk-abcdef123456"));
