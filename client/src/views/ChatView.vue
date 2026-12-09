@@ -505,8 +505,8 @@ watch(messages, () => {
 
 async function loadModelStatus() {
   try {
-    const res: any = await modelConfigApi.status()
-    const cfg = res.data || {}
+    // 拦截器已解包 {code,data,message}，res 直接是 status VO
+    const cfg: any = await modelConfigApi.status() || {}
     isDemoMode.value = cfg.demoMode ?? (!cfg.llmKeyConfigured || cfg.llmProvider === 'mock')
   } catch { /* 状态接口不可用时按已配置处理，避免误报演示模式 */ }
 }
