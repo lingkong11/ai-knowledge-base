@@ -96,6 +96,7 @@
         <el-main class="chat-main" ref="chatMainRef">
           <!-- 欢迎页面 -->
           <div v-if="!currentSession" class="welcome">
+            <div v-if="isDemoMode" class="demo-badge">● 演示模式 · 回答为模拟内容</div>
             <el-icon :size="64"><ChatDotRound /></el-icon>
             <h2>欢迎使用AI知识库</h2>
             <p>请选择一个知识库，然后开始智能问答</p>
@@ -206,7 +207,7 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { knowledgeApi, chatApi, exportApi, streamChat } from '@/api'
+import { knowledgeApi, chatApi, exportApi, streamChat, modelConfigApi } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { marked } from 'marked'
 import { Loading } from '@element-plus/icons-vue'
@@ -229,6 +230,7 @@ const loading = ref(false)
 const creating = ref(false)
 const showSources = ref(true)
 const streamController = ref<AbortController | null>(null)
+const isDemoMode = ref(false)
 
 // 加载知识库列表
 const loadKnowledgeBases = async () => {
@@ -499,8 +501,17 @@ watch(messages, () => {
   scrollToBottom()
 }, { deep: true })
 
+async function loadModelStatus() {
+  try {
+    const res: any = await modelConfigApi.get()
+    const cfg = res.data || {}
+    isDemoMode.value = !cfg.llmKeyConfigured || cfg.llmProvider === 'mock'
+  } catch { /* 非管理员看不到配置，按已配置处理 */ }
+}
+
 onMounted(() => {
   loadKnowledgeBases()
+  loadModelStatus()
 })
 </script>
 
@@ -719,4 +730,45 @@ onMounted(() => {
   align-items: center;
   gap: 16px;
 }
+
+/* 沉浸模式：局部深色覆盖（置于 scoped 末尾以覆盖上面的浅色规则） */
+.chat-view {
+  background: #0f1424;
+  padding: 12px;
+  border-radius: 16px;
+}
+.session-list,
+.session-header,
+.kb-selector,
+.multi-kb-toggle,
+.multi-kb-selector,
+.sessions li,
+.input-area {
+  background: #171e31 !important;
+  border-color: rgba(255, 255, 255, .08) !important;
+  color: #e8ecf7;
+}
+.session-list { background: #141a2b !important; }
+.session-title, .session-time, .input-tip, .sessions li, .empty-sessions {
+  color: #9aa7c7 !important;
+}
+.message-text {
+  background: rgba(255, 255, 255, .07) !important;
+  color: #e8ecf7;
+}
+.message.user .message-text {
+  background: #4f46e5 !important;
+  color: #fff;
+}
+.message-sources { background: rgba(255, 255, 255, .05) !important; }
+.sources-title, .source-name, .source-excerpt { color: #9aa7c7 !important; }
+.input-area { background: #141a2b !important; }
+:deep(.el-textarea__inner),
+:deep(.el-input__wrapper) {
+  background: rgba(255, 255, 255, .06) !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .12) inset !important;
+  color: #e8ecf7 !important;
+}
+:deep(.el-input__inner) { color: #e8ecf7 !important; }
+:deep(.el-checkbox__label) { color: #9aa7c7 !important; }
 </style>

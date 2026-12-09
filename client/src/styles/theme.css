@@ -1,0 +1,143 @@
+/* AI 智能知识库 — 智识浅岩（Lumen）主风格
+ * 覆盖 Element Plus 设计令牌：暖灰底 + 靛蓝主色 + 克制阴影。
+ * 问答页用 .chat-view 局部深色实现沉浸模式。 */
+
+:root {
+  --el-color-primary: #4f46e5;
+  --el-color-primary-light-3: #7c74ed;
+  --el-color-primary-light-5: #a9a4f4;
+  --el-color-primary-light-7: #d3d0f9;
+  --el-color-primary-light-8: #e6e4fb;
+  --el-color-primary-light-9: #f3f2fd;
+  --el-color-primary-dark-2: #4038c7;
+  --el-color-success: #10b981;
+  --el-color-warning: #f59e0b;
+  --el-color-danger: #ef4444;
+
+  --el-border-radius-base: 9px;
+  --el-border-radius-small: 7px;
+  --el-border-radius-round: 20px;
+
+  --kb-bg: #f7f8fa;
+  --kb-surface: #ffffff;
+  --kb-text: #1f2937;
+  --kb-muted: #6b7280;
+  --kb-border: #e8ebf0;
+  --kb-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 8px 24px rgba(16, 24, 40, .06);
+  --kb-sidebar: #151b2d;
+}
+
+html, body, #app { height: 100%; }
+body {
+  margin: 0;
+  font-family: Inter, 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  background: var(--kb-bg);
+  color: var(--kb-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 主内容区留白与卡片质感 */
+.el-main {
+  background: var(--kb-bg);
+  padding: 24px 28px;
+}
+.el-card {
+  border: 1px solid var(--kb-border);
+  border-radius: 14px;
+  box-shadow: var(--kb-shadow);
+}
+.el-card__header {
+  border-bottom: 1px solid var(--kb-border);
+  font-weight: 600;
+}
+.el-button { font-weight: 500; }
+.el-button--primary {
+  box-shadow: 0 4px 12px rgba(79, 70, 229, .22);
+}
+
+/* 侧栏：深色沉稳，与浅色内容区形成层次 */
+.app-container > .el-aside.sidebar {
+  background: var(--kb-sidebar);
+  border-right: 1px solid rgba(255, 255, 255, .06);
+}
+.sidebar .logo {
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: .3px;
+}
+.sidebar .el-menu {
+  background: transparent;
+  border-right: 0;
+}
+.sidebar .el-menu-item {
+  color: #aab4cc;
+  margin: 4px 10px;
+  border-radius: 9px;
+  height: 44px;
+}
+.sidebar .el-menu-item:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+.sidebar .el-menu-item.is-active {
+  background: var(--el-color-primary);
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(79, 70, 229, .35);
+}
+.sidebar .user-trigger:hover { background: rgba(255, 255, 255, .06); border-radius: 9px; }
+
+/* 登录页：柔和渐变背景 */
+.login-page-wrapper {
+  min-height: 100vh;
+  background: radial-gradient(900px 500px at 85% -10%, #e6e4fb, transparent),
+              radial-gradient(700px 400px at 5% 100%, #dbeafe, transparent),
+              var(--kb-bg);
+}
+
+/* 问答页：局部深色沉浸模式 */
+.chat-view {
+  background: #0f1424;
+  min-height: 100%;
+  border-radius: 16px;
+  padding: 12px;
+  color: #e8ecf7;
+}
+.chat-view .el-card,
+.chat-view .session-list,
+.chat-view .message {
+  background: rgba(255, 255, 255, .045);
+  border-color: rgba(255, 255, 255, .09);
+  color: #e8ecf7;
+}
+.chat-view .el-input__wrapper,
+.chat-view .el-textarea__inner {
+  background: rgba(255, 255, 255, .06);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .1) inset;
+  color: #e8ecf7;
+}
+.chat-view .el-input__inner,
+.chat-view .el-textarea__inner { color: #e8ecf7; }
+.chat-view .message.user .message-content {
+  background: var(--el-color-primary);
+  color: #fff;
+}
+
+/* 管理后台：靛蓝秩序（强信息密度） */
+.admin-layout .el-card { border-radius: 8px; }
+.admin-layout .el-table th.el-table__cell {
+  background: #f2f5fb;
+  color: #3c4a6b;
+  font-size: 12px;
+  letter-spacing: .4px;
+}
+
+/* 演示模式提示徽标 */
+.demo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: #fffbeb;
+  color: #92610a;
+  border: 1px solid rgba(245, 158, 11, .3);
+  font-size: 12px;
+}
