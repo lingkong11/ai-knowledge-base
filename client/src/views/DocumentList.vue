@@ -295,7 +295,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -391,7 +391,16 @@ onMounted(async () => {
     loadStats()
   }
   // 如果没有 kbId，显示知识库选择提示
+  pollingTimer = window.setInterval(() => {
+    if (documents.value.some((d: any) => d.status === 'PROCESSING' || d.status === 'PENDING')) {
+      loadDocuments()
+      loadStats()
+    }
+  }, 3000)
 })
+
+let pollingTimer: number | undefined
+onUnmounted(() => { if (pollingTimer) window.clearInterval(pollingTimer) })
 
 // 选择知识库
 const selectKnowledgeBase = (kb: any) => {
