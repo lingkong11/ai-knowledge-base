@@ -1,0 +1,78 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: ai-knowledge-base
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://postgres:5432/knowledge_base?stringtype=unspecified}
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      connection-init-sql: SET client_encoding = 'UTF8'
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB
+
+# ─── JWT ─────────────────────────────────────────────────────
+jwt:
+  secret: ${JWT_SECRET:}
+  expiration-ms: 7200000
+  refresh-expiration-ms: 604800000
+
+# ─── LLM（KB-AI-001 接入标准 ChatClient）─────────────────────
+llm:
+  provider: ${LLM_PROVIDER:mock}
+  api:
+    url: ${LLM_API_URL:}
+    key: ${LLM_API_KEY:}
+  model: ${LLM_MODEL:qwen-plus}
+  temperature: ${LLM_TEMPERATURE:0.7}
+  max-tokens: ${LLM_MAX_TOKENS:2000}
+
+# ─── Embedding ───────────────────────────────────────────────
+embedding:
+  provider: ${EMBEDDING_PROVIDER:mock}
+  api:
+    url: ${EMBEDDING_API_URL:}
+    key: ${EMBEDDING_API_KEY:}
+  model: ${EMBEDDING_MODEL:text-embedding-v3}
+  dim: ${EMBEDDING_DIM:1024}
+
+# ─── RAG ─────────────────────────────────────────────────────
+rag:
+  top-k: ${RAG_TOP_K:5}
+  max-context: ${RAG_MAX_CONTEXT:4000}
+
+# ─── MinIO ───────────────────────────────────────────────────
+minio:
+  endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+  access-key: ${MINIO_ACCESS_KEY:minioadmin}
+  secret-key: ${MINIO_SECRET_KEY:}
+  bucket: ${MINIO_BUCKET:knowledge-base}
+  auto-create-bucket: ${MINIO_AUTO_CREATE:true}
+
+# ─── Agent（KB-AI-004 起生效）───────────────────────────────
+agent:
+  max-rounds: ${AGENT_MAX_ROUNDS:8}
+  token-budget: ${AGENT_TOKEN_BUDGET:12000}
+  tool:
+    circuit-threshold: ${TOOL_CIRCUIT_THRESHOLD:3}
+
+# ─── Spring AI：使用纯模型库（非 starter），不产生自动配置 Bean ──
+# ChatClient / EmbeddingModel 由应用按 provider 编程式构建（KB-AI-001 起）
+# 避免缺 key 时启动失败（旧 dev KB-OPT-014 踩坑点）
+
+logging:
+  level:
+    root: INFO
+    com.ai.kb: DEBUG
