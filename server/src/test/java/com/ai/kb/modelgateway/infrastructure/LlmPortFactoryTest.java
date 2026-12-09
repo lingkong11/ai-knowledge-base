@@ -16,33 +16,33 @@ class LlmPortFactoryTest {
 
     @Test
     void mockProviderNeedsNoKey() {
-        LlmPort port = new LlmPortFactory(properties("mock", "")).llmPort();
+        LlmPort port = new LlmPortFactory(properties("mock", "")).createBasePort();
         assertInstanceOf(MockLlmAdapter.class, port);
     }
 
     @Test
     void dashScopeUsesStandardChatClientAdapter() {
-        LlmPort port = new LlmPortFactory(properties("dashscope", "test-key-not-real")).llmPort();
+        LlmPort port = new LlmPortFactory(properties("dashscope", "test-key-not-real")).createBasePort();
         assertInstanceOf(SpringAiLlmAdapter.class, port);
     }
 
     @Test
     void openAiUsesStandardChatClientAdapter() {
-        LlmPort port = new LlmPortFactory(properties("openai", "test-key-not-real")).llmPort();
+        LlmPort port = new LlmPortFactory(properties("openai", "test-key-not-real")).createBasePort();
         assertInstanceOf(SpringAiLlmAdapter.class, port);
     }
 
     @Test
     void realProviderWithoutKeyFailsWithConfigHint() {
         IllegalStateException error = assertThrows(IllegalStateException.class,
-                () -> new LlmPortFactory(properties("dashscope", "")).llmPort());
+                () -> new LlmPortFactory(properties("dashscope", "")).createBasePort());
         assertTrue(error.getMessage().contains("LLM_API_KEY"));
     }
 
     @Test
     void unknownProviderFailsFast() {
         IllegalStateException error = assertThrows(IllegalStateException.class,
-                () -> new LlmPortFactory(properties("unknown", "")).llmPort());
+                () -> new LlmPortFactory(properties("unknown", "")).createBasePort());
         assertTrue(error.getMessage().contains("LLM_PROVIDER"));
     }
 }

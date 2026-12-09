@@ -1,5 +1,6 @@
 package com.ai.kb.modelgateway.infrastructure;
 
+import com.ai.kb.modelgateway.application.RetryingLlmPort;
 import com.ai.kb.modelgateway.domain.LlmPort;
 import com.ai.kb.modelgateway.domain.PromptRenderer;
 import com.alibaba.cloud.ai.dashscope.api.DashScopeApi;
@@ -36,8 +37,7 @@ public class LlmPortFactory {
         this.properties = properties;
     }
 
-    @Bean
-    public LlmPort llmPort() {
+    public LlmPort createBasePort() {
         String provider = properties.provider().toLowerCase(Locale.ROOT);
         return switch (provider) {
             case "mock" -> new MockLlmAdapter();
@@ -45,6 +45,12 @@ public class LlmPortFactory {
             case "openai" -> openAiPort();
             default -> throw new IllegalStateException("不支持的 LLM_PROVIDER: " + provider);
         };
+    }
+
+    @Bean
+    public LlmPort llmPort() {
+        return new RetryingLlmPort(createBasePort(),
+                properties.chat().maxAttempts(), properties.chat().backoffMs());
     }
 
     @Bean

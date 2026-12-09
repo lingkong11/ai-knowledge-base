@@ -7,7 +7,11 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -35,6 +39,18 @@ class ChatControllerTest {
                 .andExpect(jsonPath("$.answer").isNotEmpty())
                 .andExpect(jsonPath("$.provider").value("mock"))
                 .andExpect(jsonPath("$.usage.totalTokens").isNumber());
+    }
+
+    @Test
+    void streamEmitsChunkThenDoneEvents() throws Exception {
+        var started = mockMvc.perform(get("/api/chat/stream").param("question", "差旅报销标准是什么？"))
+                .andReturn();
+
+        mockMvc.perform(asyncDispatch(started))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM))
+                .andExpect(content().string(containsString("event:chunk")))
+                .andExpect(content().string(containsString("event:done")));
     }
 
     @Test
