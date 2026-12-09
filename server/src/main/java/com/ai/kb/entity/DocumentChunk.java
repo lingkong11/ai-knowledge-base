@@ -30,7 +30,7 @@ public class DocumentChunk {
     private String metadata; // JSON格式的元数据
     
     @Column(name = "vector_id")
-    private String vectorId; // Milvus中的向量ID
+    private String vectorId; // pgvector document_embedding.chunk_id；pending_ 前缀表示尚未写入
     
     @Column(name = "created_at")
     private LocalDateTime createdAt;

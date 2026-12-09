@@ -31,6 +31,7 @@ public class KnowledgeBaseService {
 
     private final KnowledgeBaseRepository knowledgeBaseRepository;
     private final KbPermissionService permissionService;
+    private final EmbeddingService embeddingService;
 
     /**
      * 创建知识库（自动设置ownerId）
@@ -144,6 +145,7 @@ public class KnowledgeBaseService {
             throw new RuntimeException("仅知识库创建者可删除");
         }
         log.info("[KB Service] 删除知识库，id:{}，by user:{}", kbId, userId);
+        embeddingService.clearKnowledgeBase(kbId);
         knowledgeBaseRepository.deleteById(kbId);
     }
 
@@ -155,6 +157,7 @@ public class KnowledgeBaseService {
     @Transactional
     public void forceDelete(UUID kbId) {
         log.info("[KB Service] Admin强制删除知识库，id:{}", kbId);
+        embeddingService.clearKnowledgeBase(kbId);
         knowledgeBaseRepository.deleteById(kbId);
     }
 
