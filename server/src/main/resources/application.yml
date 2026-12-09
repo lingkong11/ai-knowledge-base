@@ -38,6 +38,10 @@ llm:
   model: ${LLM_MODEL:qwen-plus}
   temperature: ${LLM_TEMPERATURE:0.7}
   max-tokens: ${LLM_MAX_TOKENS:2000}
+  chat:
+    timeout-ms: ${LLM_TIMEOUT_MS:15000}
+    max-attempts: ${LLM_MAX_ATTEMPTS:3}
+    backoff-ms: ${LLM_BACKOFF_MS:300}
 
 # ─── Embedding ───────────────────────────────────────────────
 embedding:
