@@ -1,6 +1,7 @@
 package com.ai.kb.agent.infrastructure;
 
 import com.ai.kb.agent.application.AgentSessionUseCase;
+import com.ai.kb.agent.application.ApprovalUseCase;
 import com.ai.kb.agent.application.ReActUseCase;
 import com.ai.kb.agent.application.ToolCallUseCase;
 import com.ai.kb.agent.domain.AgentBudget;
@@ -76,5 +77,15 @@ public class AgentConfig {
     public AgentSessionUseCase agentSessionUseCase(CheckpointPort checkpoints, ReActUseCase reAct,
                                                    ApprovalPolicy approvalPolicy) {
         return new AgentSessionUseCase(checkpoints, reAct, approvalPolicy);
+    }
+
+    @Bean
+    public ApprovalUseCase approvalUseCase(CheckpointPort checkpoints, ReActUseCase reAct) {
+        return new ApprovalUseCase(checkpoints, reAct);
+    }
+
+    @Bean
+    public GraphResumeConfigFactory graphResumeConfigFactory() {
+        return new GraphResumeConfigFactory("approval");
     }
 }
