@@ -12,6 +12,7 @@ import com.ai.kb.agent.domain.ToolRegistry;
 import com.ai.kb.agent.domain.TripleBrake;
 import com.ai.kb.agent.domain.WriteToolApprovalPolicy;
 import com.ai.kb.shared.application.CallLogger;
+import com.ai.kb.shared.domain.BusinessConstants;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -59,8 +60,8 @@ public class AgentConfig {
     @Bean
     public ToolArgumentParser toolArgumentParser() {
         return new ToolArgumentParser(Map.of(
-                "kb_search", KbSearchTool.KbSearchArgs.class,
-                "leave_apply", LeaveApplyTool.LeaveApplyArgs.class));
+                BusinessConstants.TOOL_KB_SEARCH, KbSearchTool.KbSearchArgs.class,
+                BusinessConstants.TOOL_LEAVE_APPLY, LeaveApplyTool.LeaveApplyArgs.class));
     }
 
     @Bean
@@ -71,7 +72,7 @@ public class AgentConfig {
 
     @Bean
     public ApprovalPolicy approvalPolicy() {
-        return new WriteToolApprovalPolicy(Set.of("leave_apply"));
+        return new WriteToolApprovalPolicy(Set.of(BusinessConstants.TOOL_LEAVE_APPLY));
     }
 
     @Bean

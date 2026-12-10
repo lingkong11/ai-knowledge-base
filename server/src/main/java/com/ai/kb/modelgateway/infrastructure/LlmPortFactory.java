@@ -5,6 +5,7 @@ import com.ai.kb.modelgateway.application.PromptSpecResolver;
 import com.ai.kb.modelgateway.application.RetryingLlmPort;
 import com.ai.kb.modelgateway.domain.LlmPort;
 import com.ai.kb.modelgateway.domain.PromptRenderer;
+import com.ai.kb.shared.domain.ProviderKind;
 import com.alibaba.cloud.ai.dashscope.api.DashScopeApi;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatModel;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
@@ -41,12 +42,15 @@ public class LlmPortFactory {
 
     public LlmPort createBasePort() {
         String provider = properties.provider().toLowerCase(Locale.ROOT);
-        return switch (provider) {
-            case "mock" -> new MockLlmAdapter();
-            case "dashscope" -> dashScopePort();
-            case "openai" -> openAiPort();
-            case "deepseek" -> deepSeekPort();
-            default -> throw new IllegalStateException("不支持的 LLM_PROVIDER: " + provider);
+        ProviderKind kind = ProviderKind.fromConfigOrNull(provider);
+        if (kind == null) {
+            throw new IllegalStateException("不支持的 LLM_PROVIDER: " + provider);
+        }
+        return switch (kind) {
+            case MOCK -> new MockLlmAdapter();
+            case DASHSCOPE -> dashScopePort();
+            case OPENAI -> openAiPort();
+            case DEEPSEEK -> deepSeekPort();
         };
     }
 
@@ -68,7 +72,7 @@ public class LlmPortFactory {
     }
 
     private LlmPort dashScopePort() {
-        requireKey("dashscope");
+        requireKey(ProviderKind.DASHSCOPE.configValue());
         DashScopeApi api = DashScopeApi.builder().apiKey(properties.api().key()).build();
         DashScopeChatOptions options = DashScopeChatOptions.builder()
                 .model(properties.model())
@@ -77,15 +81,15 @@ public class LlmPortFactory {
                 .build();
         ChatModel model = new DashScopeChatModel(api, options,
                 ToolCallingManager.builder().build(), new RetryTemplate(), ObservationRegistry.NOOP);
-        return new SpringAiLlmAdapter(ChatClient.create(model), "dashscope", properties.chat().timeoutMs());
+        return new SpringAiLlmAdapter(ChatClient.create(model), ProviderKind.DASHSCOPE.configValue(), properties.chat().timeoutMs());
     }
 
     private LlmPort deepSeekPort() {
-        return openAiCompatiblePort("deepseek", "https://api.deepseek.com/v1");
+        return openAiCompatiblePort(ProviderKind.DEEPSEEK.configValue(), "https://api.deepseek.com/v1");
     }
 
     private LlmPort openAiPort() {
-        return openAiCompatiblePort("openai", "");
+        return openAiCompatiblePort(ProviderKind.OPENAI.configValue(), "");
     }
 
     private LlmPort openAiCompatiblePort(String provider, String defaultBaseUrl) {

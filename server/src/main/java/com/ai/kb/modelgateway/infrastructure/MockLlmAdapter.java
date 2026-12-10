@@ -37,7 +37,8 @@ public class MockLlmAdapter implements LlmPort {
     public LlmResponse call(LlmRequest request) {
         String text = nextAnswer();
         int prompt = request.user() == null ? 0 : request.user().length();
-        return new LlmResponse(text, "mock", TokenUsage.of(prompt, text.length()));
+        return new LlmResponse(text, com.ai.kb.shared.domain.ProviderKind.MOCK.configValue(),
+                TokenUsage.of(prompt, text.length()));
     }
 
     @Override

@@ -1,6 +1,7 @@
 package com.ai.kb.shared.application;
 
 import com.ai.kb.identity.domain.AuthPrincipal;
+import com.ai.kb.shared.domain.BusinessConstants;
 import com.ai.kb.shared.domain.CallLog;
 import com.ai.kb.shared.domain.CallLogStore;
 import com.ai.kb.shared.domain.CallNode;
@@ -29,7 +30,7 @@ public class CallLogger {
     public void record(CallNode node, String method, String path, long durationMs,
                        boolean success, Throwable error) {
         try {
-            String traceId = MDC.get("traceId");
+            String traceId = MDC.get(BusinessConstants.MDC_TRACE_ID);
             String tenantId = "";
             String userId = null;
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();

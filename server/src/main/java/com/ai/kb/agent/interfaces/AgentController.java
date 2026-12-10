@@ -4,7 +4,9 @@ import com.ai.kb.agent.application.AgentSessionUseCase;
 import com.ai.kb.agent.application.ApprovalUseCase;
 import com.ai.kb.agent.application.ReActCallResult;
 import com.ai.kb.agent.domain.AgentCheckpoint;
+import com.ai.kb.agent.domain.ApprovalAction;
 import com.ai.kb.agent.domain.PendingApproval;
+import com.ai.kb.shared.domain.BusinessConstants;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -51,10 +53,10 @@ public class AgentController {
             return ResponseEntity.badRequest().build();
         }
         try {
-            ReActCallResult result = switch (request.action()) {
-                case "approve" -> approvals.approve(request.threadId());
-                case "reject" -> approvals.reject(request.threadId());
-                default -> throw new IllegalArgumentException("未知审批动作: " + request.action());
+            ApprovalAction action = ApprovalAction.fromValue(request.action());
+            ReActCallResult result = switch (action) {
+                case APPROVE -> approvals.approve(request.threadId());
+                case REJECT -> approvals.reject(request.threadId());
             };
             return ResponseEntity.ok(result);
         } catch (IllegalArgumentException e) {

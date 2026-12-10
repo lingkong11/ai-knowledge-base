@@ -2,6 +2,7 @@ package com.ai.kb.identity.infrastructure;
 
 import com.ai.kb.identity.domain.AuthPrincipal;
 import com.ai.kb.identity.domain.TokenIssuer;
+import com.ai.kb.shared.domain.BusinessConstants;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -74,6 +75,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
-        objectMapper.writeValue(response.getWriter(), Map.of("error", "未认证"));
+        objectMapper.writeValue(response.getWriter(), Map.of("error", BusinessConstants.ERR_NOT_AUTHENTICATED));
     }
 }

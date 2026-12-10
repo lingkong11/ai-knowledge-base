@@ -2,6 +2,7 @@ package com.ai.kb.identity.application;
 
 import com.ai.kb.identity.domain.AuthPrincipal;
 import com.ai.kb.identity.domain.PrincipalProvider;
+import com.ai.kb.shared.domain.BusinessConstants;
 
 /**
  * 租户唯一来源。鉴权开启时只认 principal；关闭时仅用于本地无鉴权调试兼容请求体。
@@ -21,7 +22,7 @@ public class TenantResolver {
                 .map(AuthPrincipal::tenantId)
                 .orElseGet(() -> {
                     if (authEnabled) {
-                        throw new IllegalStateException("未认证");
+                        throw new IllegalStateException(BusinessConstants.ERR_NOT_AUTHENTICATED);
                     }
                     return requestedTenantId;
                 });
@@ -29,7 +30,7 @@ public class TenantResolver {
 
     public AuthPrincipal requirePrincipal() {
         return principalProvider.current()
-                .orElseThrow(() -> new IllegalStateException("未认证"));
+                .orElseThrow(() -> new IllegalStateException(BusinessConstants.ERR_NOT_AUTHENTICATED));
     }
 
     public AuthPrincipal principalOrNull() {

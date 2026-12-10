@@ -1,6 +1,7 @@
 package com.ai.kb.modelgateway.infrastructure;
 
 import com.ai.kb.knowledge.domain.EmbedPort;
+import com.ai.kb.shared.domain.ProviderKind;
 import com.alibaba.cloud.ai.dashscope.api.DashScopeApi;
 import com.alibaba.cloud.ai.dashscope.embedding.text.DashScopeEmbeddingModel;
 import com.alibaba.cloud.ai.dashscope.embedding.text.DashScopeEmbeddingOptions;
@@ -28,9 +29,13 @@ public class EmbeddingPortFactory {
 
     public static EmbedPort create(EmbeddingProperties properties) {
         String provider = properties.provider().toLowerCase(Locale.ROOT);
-        return switch (provider) {
-            case "mock" -> new MockEmbedAdapter(properties.dim());
-            case "dashscope" -> dashScope(properties);
+        ProviderKind kind = ProviderKind.fromConfigOrNull(provider);
+        if (kind == null) {
+            throw new IllegalStateException("不支持的 EMBEDDING_PROVIDER: " + provider);
+        }
+        return switch (kind) {
+            case MOCK -> new MockEmbedAdapter(properties.dim());
+            case DASHSCOPE -> dashScope(properties);
             default -> throw new IllegalStateException("不支持的 EMBEDDING_PROVIDER: " + provider);
         };
     }

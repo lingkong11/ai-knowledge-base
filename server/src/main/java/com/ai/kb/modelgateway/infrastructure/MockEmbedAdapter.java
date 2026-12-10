@@ -33,7 +33,7 @@ public class MockEmbedAdapter implements EmbedPort {
 
     @Override
     public String provider() {
-        return "mock";
+        return com.ai.kb.shared.domain.ProviderKind.MOCK.configValue();
     }
 
     private float[] vectorFor(String text) {

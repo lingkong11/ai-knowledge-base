@@ -1,5 +1,6 @@
 package com.ai.kb.modelgateway.infrastructure;
 
+import com.ai.kb.shared.domain.ProviderKind;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -9,7 +10,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record EmbeddingProperties(String provider, Api api, String model, Integer dim) {
 
     public EmbeddingProperties {
-        provider = provider == null || provider.isBlank() ? "mock" : provider;
+        provider = provider == null || provider.isBlank() ? ProviderKind.MOCK.configValue() : provider;
         api = api == null ? new Api("", "") : api;
         model = model == null || model.isBlank() ? "qwen3.7-text-embedding-flash" : model;
         dim = dim == null || dim <= 0 ? 1024 : dim;
