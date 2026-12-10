@@ -9,3 +9,44 @@ CREATE TABLE IF NOT EXISTS kb_bootstrap (
     note TEXT NOT NULL DEFAULT 'kb-ai-000',
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- KB-AI-002: 知识库文档与切片表
+CREATE TABLE IF NOT EXISTS knowledge_base (
+    id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    chunk_size INT NOT NULL DEFAULT 800,
+    chunk_overlap INT NOT NULL DEFAULT 80,
+    status TEXT NOT NULL DEFAULT 'ACTIVE',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS document (
+    id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    kb_id TEXT NOT NULL,
+    doc_type TEXT NOT NULL DEFAULT 'GENERAL',
+    file_name TEXT NOT NULL,
+    object_key TEXT,
+    status TEXT NOT NULL DEFAULT 'PENDING',
+    error TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS document_chunk (
+    id BIGSERIAL PRIMARY KEY,
+    doc_id TEXT NOT NULL,
+    tenant_id TEXT NOT NULL,
+    kb_id TEXT NOT NULL,
+    doc_type TEXT NOT NULL DEFAULT 'GENERAL',
+    chunk_index INT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL,
+    embedding vector(1024),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (doc_id, chunk_index)
+);
+
+CREATE INDEX IF NOT EXISTS idx_chunk_embedding ON document_chunk USING hnsw (embedding vector_cosine_ops);
+CREATE INDEX IF NOT EXISTS idx_chunk_prefilter ON document_chunk (tenant_id, kb_id, doc_type);

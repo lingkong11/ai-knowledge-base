@@ -49,7 +49,7 @@ embedding:
   api:
     url: ${EMBEDDING_API_URL:}
     key: ${EMBEDDING_API_KEY:}
-  model: ${EMBEDDING_MODEL:text-embedding-v3}
+  model: ${EMBEDDING_MODEL:qwen3.7-text-embedding-flash}
   dim: ${EMBEDDING_DIM:1024}
 
 # ─── RAG ─────────────────────────────────────────────────────
