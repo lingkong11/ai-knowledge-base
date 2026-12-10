@@ -26,8 +26,12 @@ spring:
 # ─── JWT ─────────────────────────────────────────────────────
 jwt:
   secret: ${JWT_SECRET:}
-  expiration-ms: 7200000
-  refresh-expiration-ms: 604800000
+  expiration-ms: ${JWT_EXPIRATION_MS:7200000}
+
+# ─── 身份鉴权 ────────────────────────────────────────────────
+# 本机无鉴权调试时可设 false；部署必须保持 true
+identity:
+  auth-enabled: ${IDENTITY_AUTH_ENABLED:true}
 
 # ─── LLM（KB-AI-001 接入标准 ChatClient）─────────────────────
 llm:
