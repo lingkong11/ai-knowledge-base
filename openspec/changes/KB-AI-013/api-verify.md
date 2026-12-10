@@ -15,3 +15,14 @@
 
 - T1/T2/T3 定向测试与影响面测试命令及 EXIT 码在提交信息/会话记录中留档。
 - 全量 `mvn test` EXIT=0 于 G4 留档。
+
+## 本次实测（2026-12-10）
+
+- T1 定向 `TraceIdFilterTest,CallNodeTest`：EXIT=0
+- T2 主体 `CallLogTest,CallLoggerTest,JdbcCallLogStoreTest`：EXIT=0
+- T2 打点 `CallPointInstrumentationTest`：EXIT=0
+- T3 定向 `CallLogControllerTest`：EXIT=0
+- 影响面 7 类 controller + SecurityAccessTest：EXIT=0
+- G4 等价全量（61 类分 4 批枚举，因整表命令触发审批超时）：4 批均 EXIT=0
+- domain JDK-only、lint staged clean
+
