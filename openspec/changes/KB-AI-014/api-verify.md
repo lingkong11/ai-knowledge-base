@@ -12,3 +12,13 @@
 ## 自动化证据
 
 - 各卡定向测试 EXIT=0 留档；G4 全量 mvn test EXIT=0 留档。
+
+## 本次实测（2026-12-10）
+
+- T0 表征 `PromptRendererSnapshotTest,DtoValueSnapshotTest` + T1/T2 影响面：分 2 批 EXIT=0
+- T3 扫描脚本：现有代码 `python scripts/check-hardcoded-strings.py` EXIT=0；
+  注入 `"leave_apply"` 裸字面量样例 EXIT=1 并报出文件行号；清理后复测 EXIT=0
+- domain JDK-only、lint staged clean
+- 接入方式：提交前手动执行 `python scripts/check-hardcoded-strings.py`；
+  词表新增项在 `scripts/check-hardcoded-strings.py` 的 FORBIDDEN 字典维护。
+
