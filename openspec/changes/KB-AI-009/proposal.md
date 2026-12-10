@@ -15,7 +15,7 @@
 2. 应落地 3 套主题（A 曜石玻璃 / B 智识浅岩默认 / C 靛蓝秩序），切换即时生效并在会话内保持。
 3. 智能问答页应接真实 `POST /api/chat`（非流式）与 `GET /api/chat/stream`（SSE：chunk/done/error），展示来源与 token 用量，支持停止生成。
 4. Agent 任务面板应接 `POST /api/agent/call`、`GET /api/agent/pending/{threadId}`、`POST /api/agent/approve`、`GET /api/agent/checkpoint/{threadId}`，实现 pause→批准/拒绝→续跑的可视闭环。
-5. 检索/评估数据应接 `POST /api/search` 与 `GET /api/eval/report`、`GET /api/eval/rerank-report`（管理后台展示 Hit Rate 与前后对比）。
+5. 评估数据应接 `GET /api/eval/report`、`GET /api/eval/rerank-report`（管理后台展示 Hit Rate 与前后对比）。`POST /api/search` 已在 api/client.ts 封装但不在本 change 接 UI：前端无 embedding 能力生成 queryVector，且 `POST /api/chat` 契约不含来源字段；问答页来源区为演示结构，不伪装为真实检索结果。真实来源展示需后端扩展 chat 响应（范围外）。
 6. 所有 API 契约字段必须与后端 DTO 逐字段一致（见 contract.md），不得猜字段。
 7. 纯逻辑（SSE 解析、审批状态机、API 路径构造）应有可复跑的红灯→绿灯测试；UI 以 vue-tsc 零错误 + vite build 成功 + 原型结构对照验收。
 
