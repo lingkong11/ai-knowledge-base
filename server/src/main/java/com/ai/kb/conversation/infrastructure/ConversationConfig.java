@@ -3,6 +3,7 @@ package com.ai.kb.conversation.infrastructure;
 import com.ai.kb.agent.application.AgentSessionUseCase;
 import com.ai.kb.conversation.application.OneShotQueryUseCase;
 import com.ai.kb.conversation.application.RagQueryUseCase;
+import com.ai.kb.modelgateway.application.PromptSpecResolver;
 import com.ai.kb.modelgateway.domain.LlmPort;
 import com.ai.kb.modelgateway.domain.PromptRenderer;
 import com.ai.kb.retrieval.application.HybridRetrievalUseCase;
@@ -17,8 +18,9 @@ public class ConversationConfig {
 
     @Bean
     public RagQueryUseCase ragQueryUseCase(HybridRetrievalUseCase retrieval,
-                                           PromptRenderer renderer, LlmPort llmPort) {
-        return new RagQueryUseCase(retrieval::search, renderer, llmPort);
+                                           PromptRenderer renderer, LlmPort llmPort,
+                                           PromptSpecResolver resolver) {
+        return new RagQueryUseCase(retrieval::search, renderer, llmPort, resolver);
     }
 
     @Bean

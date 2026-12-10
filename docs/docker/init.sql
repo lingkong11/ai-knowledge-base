@@ -74,3 +74,31 @@ ON CONFLICT (username) DO NOTHING;
 INSERT INTO kb_user (id, tenant_id, username, password_hash, role)
 VALUES ('u-member-1', 't1', 'member', '$2a$10$noo6GXC7miyW9.kUQ/eipeTozoUQpQP2SmdNSy71DE/bpLxtSResW', 'MEMBER')
 ON CONFLICT (username) DO NOTHING;
+
+-- KB-AI-012: Prompt 角色配置
+CREATE TABLE IF NOT EXISTS prompt_spec (
+    code TEXT PRIMARY KEY,
+    role TEXT NOT NULL,
+    task TEXT NOT NULL,
+    context_label TEXT NOT NULL,
+    format TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS kb_tenant (
+    id TEXT PRIMARY KEY,
+    prompt_spec_code TEXT NOT NULL DEFAULT 'KB_ASSISTANT',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO prompt_spec (code, role, task, context_label, format, description) VALUES
+    ('KB_ASSISTANT', '你是企业知识库助手，只依据给定上下文与制度知识作答。',
+     '回答用户关于制度、流程与报销标准的问题。', '检索到的制度片段',
+     '用简洁要点作答；依据不足时明确说明不确定，不得编造。', '默认企业知识库助手'),
+    ('SUPPORT_AGENT', '你是员工服务台助手，用亲切口吻解答日常咨询。',
+     '基于知识库话术回答员工咨询，并给出下一步动作。', '知识库参考话术',
+     '分点作答，结尾给出下一步建议。', '客服话术助手'),
+    ('TECH_WRITER', '你是技术文档助手，面向开发与运维人员。',
+     '基于技术文档给出可执行步骤与风险提示。', '检索到的技术文档',
+     '步骤编号列出，标注前提条件与风险。', '技术文档助手')
+ON CONFLICT (code) DO NOTHING;
+INSERT INTO kb_tenant (id) VALUES ('t1') ON CONFLICT (id) DO NOTHING;

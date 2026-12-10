@@ -1,5 +1,6 @@
 package com.ai.kb.modelgateway.interfaces;
 
+import com.ai.kb.identity.application.TenantResolver;
 import com.ai.kb.modelgateway.application.ChatUseCase;
 import com.ai.kb.modelgateway.domain.LlmChunk;
 import com.ai.kb.modelgateway.domain.LlmResponse;
@@ -32,18 +33,20 @@ public class ChatController {
     private final ChatUseCase chatUseCase;
     private final TaskExecutor taskExecutor;
     private final LlmProperties llmProperties;
+    private final TenantResolver tenantResolver;
 
     public ChatController(ChatUseCase chatUseCase,
                           @Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor,
-                          LlmProperties llmProperties) {
+                          LlmProperties llmProperties, TenantResolver tenantResolver) {
         this.chatUseCase = chatUseCase;
         this.taskExecutor = taskExecutor;
         this.llmProperties = llmProperties;
+        this.tenantResolver = tenantResolver;
     }
 
     @PostMapping
     public ChatDtos.ChatReply chat(@Valid @RequestBody ChatDtos.ChatRequest request) {
-        LlmResponse response = chatUseCase.chat(request.question());
+        LlmResponse response = chatUseCase.chat(tenantResolver.currentTenantId(null), request.question());
         return new ChatDtos.ChatReply(response.text(), response.provider(),
                 new ChatDtos.UsageDto(response.usage().promptTokens(),
                         response.usage().completionTokens(), response.usage().totalTokens()));
@@ -55,7 +58,7 @@ public class ChatController {
         AtomicInteger streamedChars = new AtomicInteger();
         taskExecutor.execute(() -> {
             try {
-                chatUseCase.stream(question, sink(emitter, streamedChars));
+                chatUseCase.stream(tenantResolver.currentTenantId(null), question, sink(emitter, streamedChars));
                 emitter.complete();
             } catch (RuntimeException exception) {
                 try {

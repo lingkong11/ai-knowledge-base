@@ -1,5 +1,7 @@
 package com.ai.kb.modelgateway.infrastructure;
 
+import com.ai.kb.modelgateway.application.ChatUseCase;
+import com.ai.kb.modelgateway.application.PromptSpecResolver;
 import com.ai.kb.modelgateway.application.RetryingLlmPort;
 import com.ai.kb.modelgateway.domain.LlmPort;
 import com.ai.kb.modelgateway.domain.PromptRenderer;
@@ -57,6 +59,12 @@ public class LlmPortFactory {
     @Bean
     public PromptRenderer promptRenderer() {
         return new PromptRenderer();
+    }
+
+    @Bean
+    public ChatUseCase chatUseCase(LlmPort llmPort, PromptRenderer promptRenderer,
+                                   PromptSpecResolver resolver) {
+        return new ChatUseCase(llmPort, promptRenderer, resolver);
     }
 
     private LlmPort dashScopePort() {
