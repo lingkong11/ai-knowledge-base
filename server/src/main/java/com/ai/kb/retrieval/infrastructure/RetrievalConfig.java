@@ -7,6 +7,7 @@ import com.ai.kb.retrieval.domain.CandidateChunk;
 import com.ai.kb.retrieval.domain.FilterSpec;
 import com.ai.kb.retrieval.domain.RrfFusion;
 import com.ai.kb.retrieval.domain.SqlAndParams;
+import com.ai.kb.shared.application.CallLogger;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -54,11 +55,12 @@ public class RetrievalConfig {
     @Bean
     public HybridRetrievalUseCase hybridRetrievalUseCase(JdbcTemplate jdbc, Bm25SqlBuilder bm25Builder,
                                                           PgVectorSqlBuilder vectorBuilder, EmbedPort embedPort,
-                                                          PermissionPreFilter preFilter, RrfFusion fusion) {
+                                                          PermissionPreFilter preFilter, RrfFusion fusion,
+                                                          CallLogger callLogger) {
         return new HybridRetrievalUseCase(
                 (spec, question) -> execute(jdbc, bm25Builder.build(spec, question)),
                 (spec, vector) -> execute(jdbc, vectorBuilder.build(spec, vector)),
-                embedPort, preFilter, fusion, 60);
+                embedPort, preFilter, fusion, 60, callLogger);
     }
 
     static List<CandidateChunk> execute(JdbcTemplate jdbc, SqlAndParams built) {

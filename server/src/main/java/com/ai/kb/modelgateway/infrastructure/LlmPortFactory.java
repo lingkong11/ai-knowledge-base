@@ -63,8 +63,8 @@ public class LlmPortFactory {
 
     @Bean
     public ChatUseCase chatUseCase(LlmPort llmPort, PromptRenderer promptRenderer,
-                                   PromptSpecResolver resolver) {
-        return new ChatUseCase(llmPort, promptRenderer, resolver);
+                                   PromptSpecResolver resolver, com.ai.kb.shared.application.CallLogger callLogger) {
+        return new ChatUseCase(llmPort, promptRenderer, resolver, callLogger);
     }
 
     private LlmPort dashScopePort() {

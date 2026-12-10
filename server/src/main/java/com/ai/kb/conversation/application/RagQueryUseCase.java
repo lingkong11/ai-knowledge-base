@@ -11,6 +11,8 @@ import com.ai.kb.modelgateway.domain.PromptRenderer;
 import com.ai.kb.modelgateway.domain.TokenUsage;
 import com.ai.kb.retrieval.domain.FilterSpec;
 import com.ai.kb.retrieval.domain.RetrievedChunk;
+import com.ai.kb.shared.application.CallLogger;
+import com.ai.kb.shared.domain.CallNode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,36 +29,56 @@ public class RagQueryUseCase {
     private final LlmPort llmPort;
     private final PromptSpecResolver resolver;
     private final ContextBuilder contextBuilder = new ContextBuilder();
+    private final CallLogger callLogger;
 
     public RagQueryUseCase(BiFunction<FilterSpec, String, List<RetrievedChunk>> search,
                            PromptRenderer renderer, LlmPort llmPort) {
-        this(search, renderer, llmPort, null);
+        this(search, renderer, llmPort, null, null);
     }
 
     public RagQueryUseCase(BiFunction<FilterSpec, String, List<RetrievedChunk>> search,
                            PromptRenderer renderer, LlmPort llmPort, PromptSpecResolver resolver) {
+        this(search, renderer, llmPort, resolver, null);
+    }
+
+    public RagQueryUseCase(BiFunction<FilterSpec, String, List<RetrievedChunk>> search,
+                           PromptRenderer renderer, LlmPort llmPort, PromptSpecResolver resolver,
+                           CallLogger callLogger) {
         this.search = search;
         this.renderer = renderer;
         this.llmPort = llmPort;
         this.resolver = resolver;
+        this.callLogger = callLogger;
     }
 
     public RagAnswer answer(FilterSpec spec, String question) {
-        List<RetrievedChunk> hits = search.apply(spec, question);
-        List<SourceRef> sources = new ArrayList<>();
-        if (hits != null) {
-            for (RetrievedChunk hit : hits) {
-                sources.add(new SourceRef(hit.chunkId(), hit.docId(), hit.content(),
-                        hit.score(), hit.source()));
+        long start = System.nanoTime();
+        Throwable failure = null;
+        try {
+            List<RetrievedChunk> hits = search.apply(spec, question);
+            List<SourceRef> sources = new ArrayList<>();
+            if (hits != null) {
+                for (RetrievedChunk hit : hits) {
+                    sources.add(new SourceRef(hit.chunkId(), hit.docId(), hit.content(),
+                            hit.score(), hit.source()));
+                }
+            }
+            String context = contextBuilder.build(sources);
+            LlmRequest request = resolver == null
+                    ? renderer.render(question, context)
+                    : renderer.render(resolver.resolve(spec.tenantId()), question, context);
+            LlmResponse response = llmPort.call(request);
+            TokenUsage usage = response.usage();
+            return new RagAnswer(response.text(), sources,
+                    usage.promptTokens(), usage.completionTokens(), usage.totalTokens());
+        } catch (RuntimeException e) {
+            failure = e;
+            throw e;
+        } finally {
+            if (callLogger != null) {
+                callLogger.record(CallNode.LLM, "INTERNAL", "rag-answer",
+                        (System.nanoTime() - start) / 1_000_000, failure == null, failure);
             }
         }
-        String context = contextBuilder.build(sources);
-        LlmRequest request = resolver == null
-                ? renderer.render(question, context)
-                : renderer.render(resolver.resolve(spec.tenantId()), question, context);
-        LlmResponse response = llmPort.call(request);
-        TokenUsage usage = response.usage();
-        return new RagAnswer(response.text(), sources,
-                usage.promptTokens(), usage.completionTokens(), usage.totalTokens());
     }
 }

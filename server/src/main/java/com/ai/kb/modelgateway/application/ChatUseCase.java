@@ -6,6 +6,8 @@ import com.ai.kb.modelgateway.domain.LlmRequest;
 import com.ai.kb.modelgateway.domain.LlmResponse;
 import com.ai.kb.modelgateway.domain.LlmStreamSink;
 import com.ai.kb.modelgateway.domain.PromptRenderer;
+import com.ai.kb.shared.application.CallLogger;
+import com.ai.kb.shared.domain.CallNode;
 import org.springframework.stereotype.Service;
 
 /**
@@ -17,15 +19,22 @@ public class ChatUseCase {
     private final LlmPort llmPort;
     private final PromptRenderer promptRenderer;
     private final PromptSpecResolver resolver;
+    private final CallLogger callLogger;
 
     public ChatUseCase(LlmPort llmPort, PromptRenderer promptRenderer) {
-        this(llmPort, promptRenderer, null);
+        this(llmPort, promptRenderer, null, null);
     }
 
     public ChatUseCase(LlmPort llmPort, PromptRenderer promptRenderer, PromptSpecResolver resolver) {
+        this(llmPort, promptRenderer, resolver, null);
+    }
+
+    public ChatUseCase(LlmPort llmPort, PromptRenderer promptRenderer, PromptSpecResolver resolver,
+                       CallLogger callLogger) {
         this.llmPort = llmPort;
         this.promptRenderer = promptRenderer;
         this.resolver = resolver;
+        this.callLogger = callLogger;
     }
 
     public LlmResponse chat(String question) {
@@ -33,7 +42,16 @@ public class ChatUseCase {
     }
 
     public LlmResponse chat(String tenantId, String question) {
-        return llmPort.call(render(tenantId, question));
+        long start = System.nanoTime();
+        Throwable failure = null;
+        try {
+            return llmPort.call(render(tenantId, question));
+        } catch (RuntimeException e) {
+            failure = e;
+            throw e;
+        } finally {
+            record(start, failure);
+        }
     }
 
     public void stream(String question, LlmStreamSink sink) {
@@ -41,7 +59,23 @@ public class ChatUseCase {
     }
 
     public void stream(String tenantId, String question, LlmStreamSink sink) {
-        llmPort.stream(render(tenantId, question), sink);
+        long start = System.nanoTime();
+        Throwable failure = null;
+        try {
+            llmPort.stream(render(tenantId, question), sink);
+        } catch (RuntimeException e) {
+            failure = e;
+            throw e;
+        } finally {
+            record(start, failure);
+        }
+    }
+
+    private void record(long start, Throwable failure) {
+        if (callLogger != null) {
+            callLogger.record(CallNode.LLM, "INTERNAL", "llm-call",
+                    (System.nanoTime() - start) / 1_000_000, failure == null, failure);
+        }
     }
 
     private LlmRequest render(String tenantId, String question) {
