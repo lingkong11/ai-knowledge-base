@@ -11,6 +11,7 @@ import com.ai.kb.agent.domain.ToolPort;
 import com.ai.kb.agent.domain.ToolRegistry;
 import com.ai.kb.agent.domain.TripleBrake;
 import com.ai.kb.agent.domain.WriteToolApprovalPolicy;
+import com.ai.kb.shared.application.CallLogger;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,8 +29,8 @@ public class AgentConfig {
     }
 
     @Bean
-    public ToolCallUseCase toolCallUseCase(ToolRegistry registry) {
-        return new ToolCallUseCase(registry);
+    public ToolCallUseCase toolCallUseCase(ToolRegistry registry, CallLogger callLogger) {
+        return new ToolCallUseCase(registry, callLogger);
     }
 
     @Bean

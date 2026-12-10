@@ -102,3 +102,18 @@ INSERT INTO prompt_spec (code, role, task, context_label, format, description) V
      '步骤编号列出，标注前提条件与风险。', '技术文档助手')
 ON CONFLICT (code) DO NOTHING;
 INSERT INTO kb_tenant (id) VALUES ('t1') ON CONFLICT (id) DO NOTHING;
+
+-- KB-AI-013: 接口调用日志链路
+CREATE TABLE IF NOT EXISTS api_call_log (
+    trace_id TEXT NOT NULL,
+    tenant_id TEXT NOT NULL,
+    user_id TEXT,
+    node TEXT NOT NULL,
+    method TEXT,
+    path TEXT,
+    duration_ms BIGINT NOT NULL,
+    success BOOLEAN NOT NULL,
+    error_code TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_api_call_log_trace ON api_call_log(tenant_id, trace_id, created_at);

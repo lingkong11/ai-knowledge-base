@@ -7,6 +7,7 @@ import com.ai.kb.modelgateway.application.PromptSpecResolver;
 import com.ai.kb.modelgateway.domain.LlmPort;
 import com.ai.kb.modelgateway.domain.PromptRenderer;
 import com.ai.kb.retrieval.application.HybridRetrievalUseCase;
+import com.ai.kb.shared.application.CallLogger;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -19,8 +20,8 @@ public class ConversationConfig {
     @Bean
     public RagQueryUseCase ragQueryUseCase(HybridRetrievalUseCase retrieval,
                                            PromptRenderer renderer, LlmPort llmPort,
-                                           PromptSpecResolver resolver) {
-        return new RagQueryUseCase(retrieval::search, renderer, llmPort, resolver);
+                                           PromptSpecResolver resolver, CallLogger callLogger) {
+        return new RagQueryUseCase(retrieval::search, renderer, llmPort, resolver, callLogger);
     }
 
     @Bean
