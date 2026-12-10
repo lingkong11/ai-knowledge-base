@@ -1,5 +1,6 @@
 package com.ai.kb.retrieval.interfaces;
 
+import com.ai.kb.identity.application.TenantResolver;
 import com.ai.kb.retrieval.application.RetrievalUseCase;
 import com.ai.kb.retrieval.domain.FilterSpec;
 import com.ai.kb.retrieval.domain.RetrievedChunk;
@@ -19,14 +20,17 @@ import java.util.List;
 public class SearchController {
 
     private final RetrievalUseCase retrievalUseCase;
+    private final TenantResolver tenantResolver;
 
-    public SearchController(RetrievalUseCase retrievalUseCase) {
+    public SearchController(RetrievalUseCase retrievalUseCase, TenantResolver tenantResolver) {
         this.retrievalUseCase = retrievalUseCase;
+        this.tenantResolver = tenantResolver;
     }
 
     @PostMapping
     public SearchDtos.SearchResponse search(@Valid @RequestBody SearchDtos.SearchRequest request) {
-        FilterSpec spec = new FilterSpec(request.tenantId(), request.kbIds(), request.docTypes(), request.topK());
+        FilterSpec spec = new FilterSpec(tenantResolver.currentTenantId(request.tenantId()),
+                request.kbIds(), request.docTypes(), request.topK());
         List<RetrievedChunk> chunks = retrievalUseCase.search(spec, request.queryVector());
         List<SearchDtos.HitDto> hits = chunks.stream()
                 .map(chunk -> new SearchDtos.HitDto(chunk.chunkId(), chunk.docId(), chunk.content(),

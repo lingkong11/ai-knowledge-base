@@ -1,5 +1,6 @@
 package com.ai.kb.conversation.interfaces;
 
+import com.ai.kb.identity.application.TenantResolver;
 import com.ai.kb.conversation.application.OneShotQueryUseCase;
 import com.ai.kb.conversation.application.OneShotResult;
 import com.ai.kb.conversation.application.RagQueryUseCase;
@@ -23,10 +24,13 @@ public class ConversationController {
 
     private final RagQueryUseCase rag;
     private final OneShotQueryUseCase oneShot;
+    private final TenantResolver tenantResolver;
 
-    public ConversationController(RagQueryUseCase rag, OneShotQueryUseCase oneShot) {
+    public ConversationController(RagQueryUseCase rag, OneShotQueryUseCase oneShot,
+                                  TenantResolver tenantResolver) {
         this.rag = rag;
         this.oneShot = oneShot;
+        this.tenantResolver = tenantResolver;
     }
 
     @PostMapping("/query")
@@ -41,9 +45,9 @@ public class ConversationController {
                 request.question(), request.threadId());
     }
 
-    private static FilterSpec spec(String tenantId, int topK, java.util.List<String> kbIds,
-                                   java.util.List<String> docTypes) {
-        return new FilterSpec(tenantId, kbIds, docTypes, topK);
+    private FilterSpec spec(String requestedTenantId, int topK, java.util.List<String> kbIds,
+                            java.util.List<String> docTypes) {
+        return new FilterSpec(tenantResolver.currentTenantId(requestedTenantId), kbIds, docTypes, topK);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

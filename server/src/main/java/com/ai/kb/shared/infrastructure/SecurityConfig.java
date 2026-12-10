@@ -1,29 +1,44 @@
 package com.ai.kb.shared.infrastructure;
 
+import com.ai.kb.identity.infrastructure.JwtAuthenticationFilter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * 骨架阶段最小安全配置：仅放行健康检查端点，其余请求需认证。
- * JWT 认证在后续 change 实现；此配置仅为让 compose healthcheck 与启动冒烟可用，
- * 不放开任何业务接口。CSRF 关闭以便后续 SSE 调试。
+ * 仅健康检查与登录放行；其余端点由 Bearer token 保护。
+ * identity.auth-enabled=false 供本机无鉴权调试，不用于部署。
  */
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                                   JwtAuthenticationFilter jwtAuthenticationFilter,
+                                                   @Value("${identity.auth-enabled:true}") boolean authEnabled)
+            throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/health", "/api/chat/**", "/api/search", "/api/eval/**", "/api/agent/**", "/api/conversation/**").permitAll()
-                        .anyRequest().authenticated())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> {
+                    if (authEnabled) {
+                        auth.requestMatchers("/api/health", "/api/auth/login").permitAll()
+                                .anyRequest().authenticated();
+                    } else {
+                        auth.anyRequest().permitAll();
+                    }
+                })
                 .httpBasic(basic -> {
                 });
+        if (authEnabled) {
+            http.addFilterBefore(jwtAuthenticationFilter,
+                    org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class);
+        }
         return http.build();
     }
 }
