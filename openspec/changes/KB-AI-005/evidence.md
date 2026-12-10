@@ -6,7 +6,8 @@
 - 变更：KB-AI-005（Day8：Agent 状态落盘与重启恢复）
 - 分支：feat/KB-AI-005（已本地 `--no-ff` 合并回 dev；基线 dev @ 6325312）
 - 范围：Graph managed checkpoint 落盘 + 三重刹车恢复 + threadId 会话端点 + 配置
-- G4 tree：cad243eafcbc749237b89ad61ad1abc2dd9a8541（merge commit a8c7399）
+- G4 tree：cad243eafcbc749237b89ad61ad1abc2dd9a8541
+- merge commit：a8c7399
 - 环境指纹：JDK 17.0.10 / Maven 3.9.6 / Docker 29.9.3（daemon 未运行）/ Windows；本地仓库 E:\repo
 - 决策来源：guide/decisions.md 的 D2=①（Graph Core managed checkpoint，PostgreSQL）；api-verify.md 的 javap 实证
 
@@ -24,6 +25,7 @@
 | 项 | 命令 | tree | 结果 |
 |---|---|---|---|
 | 全量测试 | `mvn -f server/pom.xml -q -Dmaven.repo.local=E:/repo test` | cad243e... | exit 0，35 测试类 / 108 测试全绿，Skipped 0 |
+| 覆盖率 | 本 change 新增 5 测试类 / 17 测试（GraphCheckpointAdapterTest、CheckpointConfigTest、TripleBrakeRestoreTest、AgentSessionUseCaseTest、AgentControllerTest） | cad243e... | JaCoCo 未配置（沿用既有约定）；每个行为分支有断言，无占位符 |
 | T1 定向 | `mvn ... -Dtest='GraphCheckpointAdapterTest,CheckpointConfigTest' test` | 41e01dc | 红灯 exit 1（缺类）→ 绿灯 exit 0 |
 | T2 定向 | `mvn ... -Dtest='TripleBrakeRestoreTest,AgentSessionUseCaseTest,AgentControllerTest' test` | dd69323 | 红灯 exit 1（缺 snapshot/restore/用例）→ 绿灯 exit 0（**由用户本机执行回报**） |
 | 静态分析 | `grep -rn 'import org.springframework\|com.alibaba\|jakarta\|com.fasterxml' .../agent/domain/` | cad243e... | 零命中，agent domain 层 JDK-only |
