@@ -19,15 +19,16 @@ FilterSpec(tenantId: String, kbIds: List<String>, docTypes: List<String>, topK: 
 SELECT id, doc_id, content, 1 - (embedding <=> ?::vector) AS score
 FROM document_chunk
 WHERE tenant_id = ?
-  AND kb_id = ANY(?::text[])
-  AND doc_type = ANY(?::text[])
+  [AND kb_id = ANY(?::text[])]      -- kbIds 非空时追加
+  [AND doc_type = ANY(?::text[])]   -- docTypes 非空时追加
 ORDER BY embedding <=> ?::vector
 LIMIT ?
 ```
 
-- 参数顺序：`[queryVectorStr, tenantId, kbIds, docTypes, queryVectorStr, topK]`。
+- 参数顺序：`[queryVectorStr, tenantId, (kbIds), (docTypes), queryVectorStr, topK]`，方括号项按维度非空与否出现。
 - 过滤必须在 SQL 内完成；禁止先查全库再在 Java 侧过滤。
-- kbIds / docTypes 为空时，对应 `ANY(?)` 条件以「匹配全部」的哨兵数组替代，保持参数个数固定，避免动态拼 SQL 破坏断言。
+- kbIds / docTypes 为空时不追加对应 WHERE 条件（不收窄该维度），参数个数随之减少。
+- SQL 由 `PgVectorSqlBuilder` 生成，片段固定、只按维度开关拼接，无用户输入拼接进 SQL 文本（用户输入仅作参数绑定）。
 
 ## 3. 出参 RetrievedChunk
 
@@ -36,7 +37,7 @@ RetrievedChunk(chunkId: String, docId: String, content: String, score: double, s
 ```
 
 - score 为余弦相似度（越大越近），取值 [-1, 1]。
-- source 为文件名，用于 SSE sources 卡片（本 change 只产出，不接线）。
+- source 为文档标识 docId；文件名回填属 KB-AI-007 的 SSE sources 卡片接线，本 change 不引 document 表 join。
 
 ## 4. 分块策略
 
