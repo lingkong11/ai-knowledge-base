@@ -55,3 +55,22 @@ CREATE INDEX IF NOT EXISTS idx_chunk_prefilter ON document_chunk (tenant_id, kb_
 ALTER TABLE document_chunk ADD COLUMN IF NOT EXISTS search_vector tsvector
     GENERATED ALWAYS AS (to_tsvector('simple', coalesce(title, '') || ' ' || coalesce(content, ''))) STORED;
 CREATE INDEX IF NOT EXISTS idx_chunk_tsvector ON document_chunk USING gin (search_vector);
+
+-- KB-AI-011: 多租户用户与登录
+CREATE TABLE IF NOT EXISTS kb_user (
+    id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'MEMBER',
+    status TEXT NOT NULL DEFAULT 'ACTIVE',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 演示口令：admin / member 均为 Admin@123（bcrypt 摘要，不存明文）
+INSERT INTO kb_user (id, tenant_id, username, password_hash, role)
+VALUES ('u-admin-1', 't1', 'admin', '$2a$10$noo6GXC7miyW9.kUQ/eipeTozoUQpQP2SmdNSy71DE/bpLxtSResW', 'ADMIN')
+ON CONFLICT (username) DO NOTHING;
+INSERT INTO kb_user (id, tenant_id, username, password_hash, role)
+VALUES ('u-member-1', 't1', 'member', '$2a$10$noo6GXC7miyW9.kUQ/eipeTozoUQpQP2SmdNSy71DE/bpLxtSResW', 'MEMBER')
+ON CONFLICT (username) DO NOTHING;
