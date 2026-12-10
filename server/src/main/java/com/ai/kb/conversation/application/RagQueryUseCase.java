@@ -3,6 +3,7 @@ package com.ai.kb.conversation.application;
 import com.ai.kb.conversation.domain.ContextBuilder;
 import com.ai.kb.conversation.domain.RagAnswer;
 import com.ai.kb.conversation.domain.SourceRef;
+import com.ai.kb.modelgateway.application.PromptSpecResolver;
 import com.ai.kb.modelgateway.domain.LlmPort;
 import com.ai.kb.modelgateway.domain.LlmRequest;
 import com.ai.kb.modelgateway.domain.LlmResponse;
@@ -24,13 +25,20 @@ public class RagQueryUseCase {
     private final BiFunction<FilterSpec, String, List<RetrievedChunk>> search;
     private final PromptRenderer renderer;
     private final LlmPort llmPort;
+    private final PromptSpecResolver resolver;
     private final ContextBuilder contextBuilder = new ContextBuilder();
 
     public RagQueryUseCase(BiFunction<FilterSpec, String, List<RetrievedChunk>> search,
                            PromptRenderer renderer, LlmPort llmPort) {
+        this(search, renderer, llmPort, null);
+    }
+
+    public RagQueryUseCase(BiFunction<FilterSpec, String, List<RetrievedChunk>> search,
+                           PromptRenderer renderer, LlmPort llmPort, PromptSpecResolver resolver) {
         this.search = search;
         this.renderer = renderer;
         this.llmPort = llmPort;
+        this.resolver = resolver;
     }
 
     public RagAnswer answer(FilterSpec spec, String question) {
@@ -43,7 +51,9 @@ public class RagQueryUseCase {
             }
         }
         String context = contextBuilder.build(sources);
-        LlmRequest request = renderer.render(question, context);
+        LlmRequest request = resolver == null
+                ? renderer.render(question, context)
+                : renderer.render(resolver.resolve(spec.tenantId()), question, context);
         LlmResponse response = llmPort.call(request);
         TokenUsage usage = response.usage();
         return new RagAnswer(response.text(), sources,

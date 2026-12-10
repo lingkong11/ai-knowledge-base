@@ -31,4 +31,8 @@ public class TenantResolver {
         return principalProvider.current()
                 .orElseThrow(() -> new IllegalStateException("未认证"));
     }
+
+    public AuthPrincipal principalOrNull() {
+        return principalProvider.current().orElse(null);
+    }
 }

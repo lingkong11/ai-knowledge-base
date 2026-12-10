@@ -20,10 +20,14 @@ public class PromptRenderer {
     }
 
     public LlmRequest render(String question, String context) {
-        String system = "【角色】" + spec.role()
-                + "\n【任务】" + spec.task()
-                + "\n【格式】" + spec.format();
-        String user = "【" + spec.context() + "】" + safe(context)
+        return render(spec, question, context);
+    }
+
+    public LlmRequest render(PromptSpec resolved, String question, String context) {
+        String system = "【角色】" + resolved.role()
+                + "\n【任务】" + resolved.task()
+                + "\n【格式】" + resolved.format();
+        String user = "【" + resolved.context() + "】" + safe(context)
                 + "\n【用户问题】" + safe(question);
         return new LlmRequest(system, user);
     }
