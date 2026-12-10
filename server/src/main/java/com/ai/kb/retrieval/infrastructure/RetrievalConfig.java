@@ -1,8 +1,11 @@
 package com.ai.kb.retrieval.infrastructure;
 
+import com.ai.kb.knowledge.domain.EmbedPort;
+import com.ai.kb.retrieval.application.HybridRetrievalUseCase;
 import com.ai.kb.retrieval.application.RetrievalUseCase;
 import com.ai.kb.retrieval.domain.CandidateChunk;
 import com.ai.kb.retrieval.domain.FilterSpec;
+import com.ai.kb.retrieval.domain.RrfFusion;
 import com.ai.kb.retrieval.domain.SqlAndParams;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,19 +31,37 @@ public class RetrievalConfig {
     }
 
     @Bean
+    public Bm25SqlBuilder bm25SqlBuilder() {
+        return new Bm25SqlBuilder();
+    }
+
+    @Bean
     public PermissionPreFilter permissionPreFilter() {
         return new PermissionPreFilter();
     }
 
     @Bean
-    public RetrievalUseCase retrievalUseCase(JdbcTemplate jdbc, PgVectorSqlBuilder sqlBuilder,
-                                              PermissionPreFilter preFilter) {
-        return new RetrievalUseCase((spec, vector) -> queryCandidates(jdbc, sqlBuilder, spec, vector), preFilter);
+    public RrfFusion rrfFusion() {
+        return new RrfFusion();
     }
 
-    private static List<CandidateChunk> queryCandidates(JdbcTemplate jdbc, PgVectorSqlBuilder builder,
-                                                         FilterSpec spec, String vector) {
-        SqlAndParams built = builder.build(spec, vector);
+    @Bean
+    public RetrievalUseCase retrievalUseCase(JdbcTemplate jdbc, PgVectorSqlBuilder sqlBuilder,
+                                              PermissionPreFilter preFilter) {
+        return new RetrievalUseCase((spec, vector) -> execute(jdbc, sqlBuilder.build(spec, vector)), preFilter);
+    }
+
+    @Bean
+    public HybridRetrievalUseCase hybridRetrievalUseCase(JdbcTemplate jdbc, Bm25SqlBuilder bm25Builder,
+                                                          PgVectorSqlBuilder vectorBuilder, EmbedPort embedPort,
+                                                          PermissionPreFilter preFilter, RrfFusion fusion) {
+        return new HybridRetrievalUseCase(
+                (spec, question) -> execute(jdbc, bm25Builder.build(spec, question)),
+                (spec, vector) -> execute(jdbc, vectorBuilder.build(spec, vector)),
+                embedPort, preFilter, fusion, 60);
+    }
+
+    static List<CandidateChunk> execute(JdbcTemplate jdbc, SqlAndParams built) {
         return jdbc.execute((Connection connection) -> {
             try (PreparedStatement statement = connection.prepareStatement(built.sql())) {
                 List<Object> params = built.params();

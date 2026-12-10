@@ -50,3 +50,8 @@ CREATE TABLE IF NOT EXISTS document_chunk (
 
 CREATE INDEX IF NOT EXISTS idx_chunk_embedding ON document_chunk USING hnsw (embedding vector_cosine_ops);
 CREATE INDEX IF NOT EXISTS idx_chunk_prefilter ON document_chunk (tenant_id, kb_id, doc_type);
+
+-- KB-AI-003: BM25 全文检索列（simple 配置，中文按空格/标点切词）
+ALTER TABLE document_chunk ADD COLUMN IF NOT EXISTS search_vector tsvector
+    GENERATED ALWAYS AS (to_tsvector('simple', coalesce(title, '') || ' ' || coalesce(content, ''))) STORED;
+CREATE INDEX IF NOT EXISTS idx_chunk_tsvector ON document_chunk USING gin (search_vector);

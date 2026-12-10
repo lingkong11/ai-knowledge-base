@@ -30,8 +30,8 @@ RrfFusion.fuse(List<List<RetrievedChunk>> rankedLists, int k): List<RetrievedChu
 HybridRetrievalUseCase.search(FilterSpec spec, String question): List<RetrievedChunk>
 ```
 
-- 两路召回：BM25（queryText=question）+ 向量（queryVector 由 EmbedPort 对 question 生成，转 pgvector 字面量）。
-- 两路各自应用权限过滤（KB-AI-002 的 `PermissionPreFilter`），再送入 RRF。
+- 两路召回函数均为 `(FilterSpec, String) -> List<CandidateChunk>`：BM25 路第二参为 question（queryText），向量路第二参为 queryVector 字面量（由 EmbedPort 对 question 生成）。
+- 两路都以同一个 FilterSpec 下推 SQL 权限过滤，再各自应用 `PermissionPreFilter` 二次校验，最后送入 RRF。
 - 输出为 RRF 融合后的 `RetrievedChunk` 列表，长度 ≤ spec.topK。
 - domain 不依赖 Spring/SDK；编排在 application，端口在 domain。
 
