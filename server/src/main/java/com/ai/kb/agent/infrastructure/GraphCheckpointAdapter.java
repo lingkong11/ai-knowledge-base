@@ -4,6 +4,7 @@ import com.ai.kb.agent.domain.AgentCheckpoint;
 import com.ai.kb.agent.domain.AgentRunState;
 import com.ai.kb.agent.domain.AgentStepRecord;
 import com.ai.kb.agent.domain.CheckpointPort;
+import com.ai.kb.agent.domain.PendingApproval;
 import com.ai.kb.agent.domain.ToolCallKey;
 import com.alibaba.cloud.ai.graph.RunnableConfig;
 import com.alibaba.cloud.ai.graph.checkpoint.BaseCheckpointSaver;
@@ -26,6 +27,7 @@ public class GraphCheckpointAdapter implements CheckpointPort {
     private static final String KEY_USED_TOKENS = "kb.agent.usedTokens";
     private static final String KEY_SEEN_CALLS = "kb.agent.seenCalls";
     private static final String KEY_STEPS = "kb.agent.steps";
+    private static final String KEY_PENDING_APPROVAL = "kb.agent.pendingApproval";
     private static final String SEEN_KEY_SEPARATOR = "|";
 
     private final BaseCheckpointSaver saver;
@@ -109,6 +111,14 @@ public class GraphCheckpointAdapter implements CheckpointPort {
             steps.add(stepMap);
         }
         raw.put(KEY_STEPS, steps);
+
+        state.pending().ifPresent(pending -> {
+            Map<String, Object> pendingMap = new LinkedHashMap<>();
+            pendingMap.put("threadId", pending.threadId());
+            pendingMap.put("toolName", pending.toolName());
+            pendingMap.put("argsJson", pending.argsJson());
+            raw.put(KEY_PENDING_APPROVAL, pendingMap);
+        });
         return raw;
     }
 
@@ -145,8 +155,20 @@ public class GraphCheckpointAdapter implements CheckpointPort {
                 }
             }
         }
+        PendingApproval pending = null;
+        Object rawPending = raw.get(KEY_PENDING_APPROVAL);
+        if (rawPending instanceof Map<?, ?> pendingMap) {
+            String pendingTool = asString(pendingMap.get("toolName"));
+            String pendingThread = asString(pendingMap.get("threadId"));
+            if (!pendingTool.isBlank()) {
+                pending = new PendingApproval(
+                        pendingThread.isBlank() ? threadId : pendingThread,
+                        pendingTool,
+                        asString(pendingMap.get("argsJson")));
+            }
+        }
         return new AgentCheckpoint(threadId, checkpointId, new AgentRunState(
-                steps, usedTokens, seen, nextNode == null ? "agent" : nextNode));
+                steps, usedTokens, seen, nextNode == null ? "agent" : nextNode, pending));
     }
 
     private String asString(Object value) {
