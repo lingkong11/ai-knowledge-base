@@ -1,0 +1,25 @@
+{
+  "version": "v1",
+  "cases": [
+    {"question": "差旅报销标准是什么", "relevantDocIds": ["doc-travel"], "candidates": ["doc-travel", "doc-policy", "doc-leave"]},
+    {"question": "差旅住宿每晚上限多少", "relevantDocIds": ["doc-travel"], "candidates": ["doc-travel", "doc-finance", "doc-hr"]},
+    {"question": "市内交通费如何报销", "relevantDocIds": ["doc-travel"], "candidates": ["doc-policy", "doc-travel", "doc-meal"]},
+    {"question": "报销单需要哪些附件", "relevantDocIds": ["doc-expense"], "candidates": ["doc-expense", "doc-travel", "doc-finance"]},
+    {"question": "报销审批流程是怎样", "relevantDocIds": ["doc-expense"], "candidates": ["doc-expense", "doc-hr", "doc-leave"]},
+    {"question": "发票丢失如何处理", "relevantDocIds": ["doc-invoice"], "candidates": ["doc-expense", "doc-policy", "doc-invoice"]},
+    {"question": "电子发票能否报销", "relevantDocIds": ["doc-invoice"], "candidates": ["doc-invoice", "doc-travel", "doc-meal"]},
+    {"question": "年假天数怎么计算", "relevantDocIds": ["doc-leave"], "candidates": ["doc-leave", "doc-hr", "doc-policy"]},
+    {"question": "病假需要什么证明", "relevantDocIds": ["doc-leave"], "candidates": ["doc-leave", "doc-hr", "doc-invoice"]},
+    {"question": "加班调休有效期多久", "relevantDocIds": ["doc-attendance"], "candidates": ["doc-hr", "doc-attendance", "doc-leave"]},
+    {"question": "迟到扣款规则", "relevantDocIds": ["doc-attendance"], "candidates": ["doc-attendance", "doc-finance", "doc-policy"]},
+    {"question": "绩效考核周期", "relevantDocIds": ["doc-performance"], "candidates": ["doc-hr", "doc-office", "doc-leave"]},
+    {"question": "试用期考核标准", "relevantDocIds": ["doc-performance"], "candidates": ["doc-hr", "doc-policy", "doc-performance"]},
+    {"question": "采购申请额度审批", "relevantDocIds": ["doc-procurement"], "candidates": ["doc-procurement", "doc-finance", "doc-expense"]},
+    {"question": "供应商准入流程", "relevantDocIds": ["doc-procurement"], "candidates": ["doc-procurement", "doc-policy", "doc-hr"]},
+    {"question": "合同盖章流程", "relevantDocIds": ["doc-contract"], "candidates": ["doc-contract", "doc-procurement", "doc-policy"]},
+    {"question": "保密协议签署要求", "relevantDocIds": ["doc-confidential"], "candidates": ["doc-confidential", "doc-contract", "doc-hr"]},
+    {"question": "数据导出审批权限", "relevantDocIds": ["doc-security"], "candidates": ["doc-policy", "doc-hr", "doc-security"]},
+    {"question": "办公用品申领流程", "relevantDocIds": ["doc-office"], "candidates": ["doc-office", "doc-procurement", "doc-expense"]},
+    {"question": "会议室预订规则", "relevantDocIds": ["doc-office"], "candidates": ["doc-office", "doc-attendance", "doc-hr"]}
+  ]
+}

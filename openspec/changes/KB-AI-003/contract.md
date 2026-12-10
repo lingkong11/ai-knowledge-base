@@ -44,8 +44,9 @@ FailureCase(question, category: FailureCategory, detail)
 FailureCategory: NO_RECALL | FILTERED | RANKED_OUT
 ```
 
-- Golden Set：20 条，落 `server/src/test/resources/golden-set.json`；同一 version 可复跑。
+- Golden Set：20 条，落 `server/src/main/resources/golden-set.json`（EvalController 运行时可读）；结构 `{version, cases:[{question, relevantDocIds, candidates}]}`，`candidates` 为该问题预期召回序列（含干扰项），供离线可复跑评估。
 - 命中定义：topK 结果中至少一个 `docId` 属于 `relevantDocIds`。
+- 离线探针 `OfflineEvalProbe`：从 case.candidates 取前 topK 作 topDocIds，全部 candidates 作 allDocIds，filteredOutDocIds 为空；无真实 pgvector 时用它产出基线报告。
 - Hit Rate = 命中案例数 / 样本数；报告 `hitRate` 保留 4 位小数。
 - 失败分类优先级：`NO_RECALL`（无候选）→ `FILTERED`（有候选但全被权限过滤）→ `RANKED_OUT`（有候选但 topK 外）。
 
