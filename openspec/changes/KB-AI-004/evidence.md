@@ -60,11 +60,14 @@ SIZE     : 230 MB（bootJar，含 AI 依赖）
 
 ## 5. 提交
 
-```text
-fbaacb0 docs(KB-AI-004): 规格、契约冻结与卡表
-38d1eae feat(KB-AI-004): T0 Rerank 与前后 Hit Rate 对比
-ec94396 feat(KB-AI-004): T1 Tool Calling 两工具与前置校验
-96c0d4a feat(KB-AI-004): T2 ReAct 三重刹车与框架映射
-0ca7120 merge: KB-AI-004 Rerank 对比、Tool Calling 与三重刹车（本地 --no-ff）
-<evidence> docs(KB-AI-004): G4 证据与 API 签名核验
-```
+- 规格 `fbaacb0` `docs(KB-AI-004): 规格、契约冻结与卡表`
+- T0 `38d1eae` `feat(KB-AI-004): T0 Rerank 与前后 Hit Rate 对比`
+- T1 `ec94396` `feat(KB-AI-004): T1 Tool Calling 两工具与前置校验`
+- T2 `96c0d4a` `feat(KB-AI-004): T2 ReAct 三重刹车与框架映射`
+- 合并 `0ca7120`（tree `d5c0f76205cd82c22ed8bb2d004a8dfd4bfa6655`）
+- 证据 `7de1dfc` `docs(KB-AI-004): G4 证据与 API 签名核验`
+
+## 6. 回滚
+
+- 保留分支：feat/KB-AI-004
+- 回滚命令：`git revert -m 1 0ca7120`
