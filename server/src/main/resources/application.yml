@@ -65,6 +65,14 @@ minio:
   bucket: ${MINIO_BUCKET:knowledge-base}
   auto-create-bucket: ${MINIO_AUTO_CREATE:true}
 
+# ─── Rerank（KB-AI-004 T0）──────────────────────────────────
+rerank:
+  provider: ${RERANK_PROVIDER:mock}
+  api:
+    key: ${RERANK_API_KEY:}
+  model: ${RERANK_MODEL:qwen3.7-text-rerank}
+  top-n: ${RERANK_TOP_N:20}
+
 # ─── Agent（KB-AI-004 起生效）───────────────────────────────
 agent:
   max-rounds: ${AGENT_MAX_ROUNDS:8}
