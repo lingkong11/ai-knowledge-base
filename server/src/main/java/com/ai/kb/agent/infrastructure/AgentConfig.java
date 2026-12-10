@@ -1,8 +1,10 @@
 package com.ai.kb.agent.infrastructure;
 
+import com.ai.kb.agent.application.AgentSessionUseCase;
 import com.ai.kb.agent.application.ReActUseCase;
 import com.ai.kb.agent.application.ToolCallUseCase;
 import com.ai.kb.agent.domain.AgentBudget;
+import com.ai.kb.agent.domain.CheckpointPort;
 import com.ai.kb.agent.domain.ToolPort;
 import com.ai.kb.agent.domain.ToolRegistry;
 import com.ai.kb.agent.domain.TripleBrake;
@@ -60,5 +62,10 @@ public class AgentConfig {
     public ReActUseCase reActUseCase(ToolCallUseCase toolCalls, TripleBrake brake,
                                      ToolArgumentParser parser) {
         return new ReActUseCase(toolCalls, brake, parser);
+    }
+
+    @Bean
+    public AgentSessionUseCase agentSessionUseCase(CheckpointPort checkpoints, ReActUseCase reAct) {
+        return new AgentSessionUseCase(checkpoints, reAct);
     }
 }

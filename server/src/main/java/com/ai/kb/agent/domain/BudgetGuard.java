@@ -34,6 +34,12 @@ public class BudgetGuard {
         }
     }
 
+    public void restore(int usedSteps, long usedTokens) {
+        this.steps = Math.max(0, usedSteps);
+        this.totalTokens = Math.max(0L, usedTokens);
+        this.lastReason = BrakeReason.NONE;
+    }
+
     public long totalTokens() {
         return totalTokens;
     }

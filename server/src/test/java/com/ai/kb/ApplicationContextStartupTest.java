@@ -25,6 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
         "minio.auto-create-bucket=false",
+        "agent.checkpoint.provider=memory",
         "jwt.secret=startup-test-secret-key-at-least-32-chars"
 })
 class ApplicationContextStartupTest {
