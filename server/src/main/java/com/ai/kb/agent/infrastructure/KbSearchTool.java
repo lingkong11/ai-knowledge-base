@@ -2,6 +2,7 @@ package com.ai.kb.agent.infrastructure;
 
 import com.ai.kb.agent.domain.ToolCallResult;
 import com.ai.kb.agent.domain.ToolPort;
+import com.ai.kb.shared.domain.BusinessConstants;
 import jakarta.validation.constraints.NotBlank;
 
 /**
@@ -15,7 +16,7 @@ public class KbSearchTool implements ToolPort {
 
     @Override
     public String name() {
-        return "kb_search";
+        return BusinessConstants.TOOL_KB_SEARCH;
     }
 
     @Override

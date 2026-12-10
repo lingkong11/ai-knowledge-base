@@ -2,6 +2,7 @@ package com.ai.kb.agent.infrastructure;
 
 import com.ai.kb.agent.domain.ToolCallResult;
 import com.ai.kb.agent.domain.ToolPort;
+import com.ai.kb.shared.domain.BusinessConstants;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -20,7 +21,7 @@ public class LeaveApplyTool implements ToolPort {
 
     @Override
     public String name() {
-        return "leave_apply";
+        return BusinessConstants.TOOL_LEAVE_APPLY;
     }
 
     @Override

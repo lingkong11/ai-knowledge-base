@@ -8,6 +8,7 @@ import com.ai.kb.modelgateway.domain.LlmPort;
 import com.ai.kb.modelgateway.domain.PromptRenderer;
 import com.ai.kb.retrieval.application.HybridRetrievalUseCase;
 import com.ai.kb.shared.application.CallLogger;
+import com.ai.kb.shared.domain.BusinessConstants;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -27,6 +28,6 @@ public class ConversationConfig {
     @Bean
     public OneShotQueryUseCase oneShotQueryUseCase(RagQueryUseCase rag,
                                                    AgentSessionUseCase sessions) {
-        return new OneShotQueryUseCase(rag, sessions, "leave_apply", "{\"days\":2,\"reason\":\"年假\"}");
+        return new OneShotQueryUseCase(rag, sessions, BusinessConstants.TOOL_LEAVE_APPLY, "{\"days\":2,\"reason\":\"年假\"}");
     }
 }

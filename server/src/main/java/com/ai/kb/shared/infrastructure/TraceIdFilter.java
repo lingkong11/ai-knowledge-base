@@ -6,6 +6,7 @@ import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import com.ai.kb.shared.domain.BusinessConstants;
 import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -23,11 +24,11 @@ import java.util.UUID;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class TraceIdFilter extends OncePerRequestFilter {
 
-    public static final String TRACE_ID = "traceId";
-    public static final String TRACE_ID_HEADER = "X-Trace-Id";
+    public static final String TRACE_ID = BusinessConstants.MDC_TRACE_ID;
+    public static final String TRACE_ID_HEADER = BusinessConstants.HEADER_TRACE_ID;
     public static final String TRACE_ID_ATTRIBUTE = TraceIdFilter.class.getName() + ".TRACE_ID";
-    public static final String TENANT_ID = "tenantId";
-    public static final String USER_ID = "userId";
+    public static final String TENANT_ID = BusinessConstants.MDC_TENANT_ID;
+    public static final String USER_ID = BusinessConstants.MDC_USER_ID;
 
     private static final String HEX32 = "[0-9a-fA-F]{32}";
 

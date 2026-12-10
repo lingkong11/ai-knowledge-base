@@ -1,5 +1,6 @@
 package com.ai.kb.modelgateway.infrastructure;
 
+import com.ai.kb.shared.domain.ProviderKind;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -15,7 +16,7 @@ public record LlmProperties(
         Chat chat) {
 
     public LlmProperties {
-        provider = provider == null || provider.isBlank() ? "mock" : provider;
+        provider = provider == null || provider.isBlank() ? ProviderKind.MOCK.configValue() : provider;
         api = api == null ? new Api("", "") : api;
         model = model == null || model.isBlank() ? "qwen-plus" : model;
         temperature = temperature == null ? 0.7 : temperature;

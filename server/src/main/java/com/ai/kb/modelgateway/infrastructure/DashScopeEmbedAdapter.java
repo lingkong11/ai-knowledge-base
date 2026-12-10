@@ -37,7 +37,7 @@ public class DashScopeEmbedAdapter implements EmbedPort {
 
     @Override
     public String provider() {
-        return "dashscope";
+        return com.ai.kb.shared.domain.ProviderKind.DASHSCOPE.configValue();
     }
 
     public static DashScopeEmbeddingOptions options(String modelName, int dim) {
