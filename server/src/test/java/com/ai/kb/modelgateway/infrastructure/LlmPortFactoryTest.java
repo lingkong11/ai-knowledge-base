@@ -14,6 +14,11 @@ class LlmPortFactoryTest {
                 "qwen-plus", 0.7, 2000, new LlmProperties.Chat(15000, 3, 300));
     }
 
+    private static LlmProperties properties(String provider, String url, String key) {
+        return new LlmProperties(provider, new LlmProperties.Api(url, key),
+                "qwen-plus", 0.7, 2000, new LlmProperties.Chat(15000, 3, 300));
+    }
+
     @Test
     void mockProviderNeedsNoKey() {
         LlmPort port = new LlmPortFactory(properties("mock", "")).createBasePort();
@@ -29,6 +34,12 @@ class LlmPortFactoryTest {
     @Test
     void openAiUsesStandardChatClientAdapter() {
         LlmPort port = new LlmPortFactory(properties("openai", "test-key-not-real")).createBasePort();
+        assertInstanceOf(SpringAiLlmAdapter.class, port);
+    }
+
+    @Test
+    void deepSeekUsesStandardChatClientAdapter() {
+        LlmPort port = new LlmPortFactory(properties("deepseek", "test-key-not-real")).createBasePort();
         assertInstanceOf(SpringAiLlmAdapter.class, port);
     }
 
