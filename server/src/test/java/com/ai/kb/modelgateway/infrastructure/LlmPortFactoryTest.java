@@ -3,6 +3,7 @@ package com.ai.kb.modelgateway.infrastructure;
 import com.ai.kb.modelgateway.domain.LlmPort;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -41,6 +42,31 @@ class LlmPortFactoryTest {
     void deepSeekUsesStandardChatClientAdapter() {
         LlmPort port = new LlmPortFactory(properties("deepseek", "test-key-not-real")).createBasePort();
         assertInstanceOf(SpringAiLlmAdapter.class, port);
+    }
+
+    @Test
+    void deepSeekWithoutKeyFailsWithConfigHint() {
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> new LlmPortFactory(properties("deepseek", "")).createBasePort());
+        assertTrue(error.getMessage().contains("LLM_API_KEY"));
+    }
+
+    @Test
+    void deepSeekFallsBackToOfficialBaseUrl() {
+        assertEquals("https://api.deepseek.com/v1",
+                LlmPortFactory.normalizeBaseUrl("", "https://api.deepseek.com/v1"));
+    }
+
+    @Test
+    void normalizeStripsCompletionPathFromConfiguredUrl() {
+        assertEquals("https://api.deepseek.com/v1",
+                LlmPortFactory.normalizeBaseUrl("https://api.deepseek.com/v1/chat/completions", ""));
+    }
+
+    @Test
+    void normalizeKeepsCustomCompatibleBaseUrl() {
+        assertEquals("https://dashscope.aliyuncs.com/compatible-mode/v1",
+                LlmPortFactory.normalizeBaseUrl("https://dashscope.aliyuncs.com/compatible-mode/v1/", ""));
     }
 
     @Test

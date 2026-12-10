@@ -43,6 +43,7 @@ public class LlmPortFactory {
             case "mock" -> new MockLlmAdapter();
             case "dashscope" -> dashScopePort();
             case "openai" -> openAiPort();
+            case "deepseek" -> deepSeekPort();
             default -> throw new IllegalStateException("不支持的 LLM_PROVIDER: " + provider);
         };
     }
@@ -71,13 +72,22 @@ public class LlmPortFactory {
         return new SpringAiLlmAdapter(ChatClient.create(model), "dashscope", properties.chat().timeoutMs());
     }
 
+    private LlmPort deepSeekPort() {
+        return openAiCompatiblePort("deepseek", "https://api.deepseek.com/v1");
+    }
+
     private LlmPort openAiPort() {
-        requireKey("openai");
+        return openAiCompatiblePort("openai", "");
+    }
+
+    private LlmPort openAiCompatiblePort(String provider, String defaultBaseUrl) {
+        requireKey(provider);
         ClientOptions.Builder clientOptions = ClientOptions.builder()
                 .httpClient(SpringAiOpenAiHttpClient.builder().build())
                 .credential(BearerTokenCredential.create(properties.api().key()));
-        if (!properties.api().url().isBlank()) {
-            clientOptions.baseUrl(properties.api().url());
+        String baseUrl = normalizeBaseUrl(properties.api().url(), defaultBaseUrl);
+        if (!baseUrl.isBlank()) {
+            clientOptions.baseUrl(baseUrl);
         }
         OpenAIClient client = new OpenAIClientImpl(clientOptions.build());
         OpenAiChatModel model = OpenAiChatModel.builder()
@@ -89,7 +99,26 @@ public class LlmPortFactory {
                         .maxTokens(properties.maxTokens())
                         .build())
                 .build();
-        return new SpringAiLlmAdapter(ChatClient.create(model), "openai", properties.chat().timeoutMs());
+        return new SpringAiLlmAdapter(ChatClient.create(model), provider, properties.chat().timeoutMs());
+    }
+
+    /**
+     * OpenAI 兼容 provider 的 baseUrl 归一化：SDK 会自行追加 /chat/completions，
+     * 用户若已把该路径写进 URL 则会被拼接两次，故在此剥离。
+     */
+    static String normalizeBaseUrl(String configured, String defaultBaseUrl) {
+        String url = configured == null ? "" : configured.trim();
+        if (url.isEmpty()) {
+            return defaultBaseUrl;
+        }
+        String suffix = "/chat/completions";
+        if (url.endsWith(suffix)) {
+            url = url.substring(0, url.length() - suffix.length());
+        }
+        while (url.endsWith("/")) {
+            url = url.substring(0, url.length() - 1);
+        }
+        return url;
     }
 
     private void requireKey(String provider) {
