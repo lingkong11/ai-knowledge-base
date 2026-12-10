@@ -21,4 +21,4 @@
 - domain JDK-only、lint staged clean
 - 接入方式：提交前手动执行 `python scripts/check-hardcoded-strings.py`；
   词表新增项在 `scripts/check-hardcoded-strings.py` 的 FORBIDDEN 字典维护。
-
+- G4 等价全量（63 类分 4 批枚举，因整表命令触发审批超时）：4 批均 EXIT=0
