@@ -1,12 +1,17 @@
 package com.ai.kb.agent.infrastructure;
 
+import com.ai.kb.agent.application.ReActUseCase;
 import com.ai.kb.agent.application.ToolCallUseCase;
+import com.ai.kb.agent.domain.AgentBudget;
 import com.ai.kb.agent.domain.ToolPort;
 import com.ai.kb.agent.domain.ToolRegistry;
+import com.ai.kb.agent.domain.TripleBrake;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.util.List;
+import java.util.Map;
 
 @Configuration
 public class AgentConfig {
@@ -29,5 +34,31 @@ public class AgentConfig {
     @Bean
     public ToolPort leaveApplyTool() {
         return new LeaveApplyTool();
+    }
+
+    @Bean
+    public AgentBudget agentBudget(
+            @Value("${agent.max-rounds:8}") int maxRounds,
+            @Value("${agent.token-budget:12000}") int tokenBudget,
+            @Value("${agent.tool.circuit-threshold:3}") int circuitThreshold) {
+        return new AgentBudget(maxRounds, tokenBudget, circuitThreshold);
+    }
+
+    @Bean
+    public TripleBrake tripleBrake(AgentBudget budget) {
+        return new TripleBrake(budget);
+    }
+
+    @Bean
+    public ToolArgumentParser toolArgumentParser() {
+        return new ToolArgumentParser(Map.of(
+                "kb_search", KbSearchTool.KbSearchArgs.class,
+                "leave_apply", LeaveApplyTool.LeaveApplyArgs.class));
+    }
+
+    @Bean
+    public ReActUseCase reActUseCase(ToolCallUseCase toolCalls, TripleBrake brake,
+                                     ToolArgumentParser parser) {
+        return new ReActUseCase(toolCalls, brake, parser);
     }
 }
