@@ -12,13 +12,19 @@ public interface ApprovalPolicy {
 }
 
 public record PendingApproval(String threadId, String toolName, String argsJson) {}
-
-public enum ApprovalOutcome { PAUSED, APPROVED, REJECTED }
 ```
 
 - `ApprovalPolicy.decide` 对写工具（`leave_apply`）返回 `REVIEW`，对读工具（`kb_search`）返回 `ALLOW`；未知工具默认 `ALLOW`（不阻断读类扩展）。
 - `PendingApproval` 三个字段均不可为 null/blank；构造时校验。
-- `ApprovalOutcome` 用于 API 回显，与 `BrakeReason` 区分（后者是刹车原因码）。
+
+## §1.1 BrakeReason 扩展（复用既有结果码字段）
+
+```java
+public enum BrakeReason { NONE, MAX_STEPS, TOKEN_BUDGET, DUPLICATE_CALL, PAUSED, REJECTED }
+```
+
+- `ReActCallResult.reason` 沿用 `BrakeReason` 类型；HITL 新增 `PAUSED`（pause 时）与 `REJECTED`（拒绝时）两个枚举值，不引入并行结果类型。
+- `BrakeReason` 语义从"刹车原因码"扩为"停止原因码"：既有刹车与 HITL 暂停都在此回显，避免静默停止。
 
 ## §2 pause 状态（AgentRunState.nextNode 标记）
 
@@ -39,7 +45,7 @@ public ReActCallResult call(String threadId, String toolName, String argsJson); 
 
 - `call` 先按 policy 判定：REVIEW 且当前无 pending → pause 落盘并返回 `ReActCallResult(false, "...", "PAUSED")`；已有 pending 时再次 call 同 threadId 抛 `IllegalArgumentException`。
 - ALLOW 路径保持 KB-AI-005 语义不变（load → restore → call → save，每步新 UUID）。
-- `ReActCallResult.reason` 新增取值 `PAUSED`（与既有 `NONE` / `DUPLICATE_CALL` / `TOKEN_EXCEEDED` 等并存）。
+- `ReActCallResult.reason` 新增取值 `PAUSED`（与既有 `NONE` / `DUPLICATE_CALL` / `TOKEN_BUDGET` 等并存）。
 
 ## §4 ApprovalUseCase
 
