@@ -1,32 +1,90 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { computed, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import { useThemeStore, THEMES } from './stores/theme';
 
-const health = ref('检查中...');
+const route = useRoute();
+const theme = useThemeStore();
+const toastText = ref('');
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
-onMounted(async () => {
-  try {
-    const res = await fetch('/api/health');
-    const data = await res.json();
-    health.value = data.status === 'UP' ? '后端已就绪' : '后端异常';
-  } catch {
-    health.value = '后端未连接（本地 main 启动后重试）';
-  }
-});
+const navGroups = [
+    {
+        label: '工作空间',
+        items: [
+            { path: '/dashboard', label: '工作台', glyph: '▦' },
+            { path: '/knowledge', label: '知识库', glyph: '▤', badge: '6' },
+            { path: '/documents', label: '文档管理', glyph: '▧' },
+            { path: '/chat', label: '智能问答', glyph: '◉' },
+        ],
+    },
+    {
+        label: '系统',
+        items: [
+            { path: '/model', label: '模型与配置', glyph: '⚙' },
+            { path: '/admin', label: '管理后台', glyph: '◈' },
+        ],
+    },
+];
+
+const currentTitle = computed(() => (route.meta.title as string) ?? '工作台');
+
+function showToast(message: string): void {
+    toastText.value = message;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastText.value = ''; }, 2400);
+}
 </script>
 
 <template>
-  <main class="shell">
-    <h1>AI 智能知识库</h1>
-    <p>标准 Spring AI Alibaba 版 · KB-AI-000 骨架</p>
-    <div class="status">后端状态：{{ health }}</div>
-  </main>
-</template>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="logo">◈</span>
+        <span>知库 <span style="font-size:10px;font-weight:500;color:#8b93a7">AI</span></span>
+      </div>
+      <template v-for="group in navGroups" :key="group.label">
+        <div class="nav-label">{{ group.label }}</div>
+        <nav class="nav">
+          <router-link
+            v-for="item in group.items"
+            :key="item.path"
+            :to="item.path"
+            :class="{ active: route.path === item.path }"
+          >
+            <span>{{ item.glyph }}</span>{{ item.label }}
+            <span v-if="item.badge" class="badge">{{ item.badge }}</span>
+          </router-link>
+        </nav>
+      </template>
+      <div class="sidebar-foot">
+        <div class="user-mini">
+          <div class="avatar">陈</div>
+          <div>
+            <div style="color:#fff;font-weight:600">陈知远</div>
+            <div style="color:var(--txt-3)">企业管理员</div>
+          </div>
+        </div>
+      </div>
+    </aside>
 
-<style>
-:root { font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; color: #1f2937; }
-body { margin: 0; background: #f5f6f8; }
-.shell { max-width: 720px; margin: 80px auto; padding: 32px; background: #fff; border-radius: 14px; box-shadow: 0 8px 24px rgba(16,24,40,.06); }
-h1 { font-size: 26px; margin: 0 0 8px; color: #4f46e5; }
-p { color: #6b7280; margin: 0 0 24px; }
-.status { padding: 12px 16px; background: #eef2ff; border-radius: 9px; color: #4338ca; }
-</style>
+    <div class="main">
+      <header class="topbar">
+        <div class="crumb">工作空间 / <b>{{ currentTitle }}</b></div>
+        <div class="spacer"></div>
+        <div class="theme-switch" role="group" aria-label="主题切换">
+          <button
+            v-for="t in THEMES"
+            :key="t.key"
+            :class="{ on: theme.current === t.key }"
+            @click="theme.apply(t.key)"
+          >{{ t.label }}</button>
+        </div>
+      </header>
+      <div class="content">
+        <router-view @toast="showToast" />
+      </div>
+    </div>
+  </div>
+  <div class="toast" :class="{ on: !!toastText }">{{ toastText }}</div>
+</template>
