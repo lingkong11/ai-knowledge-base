@@ -20,7 +20,7 @@ public class SecurityConfig {
         http
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/health", "/api/chat/**", "/api/search", "/api/eval/**", "/api/agent/**").permitAll()
+                        .requestMatchers("/api/health", "/api/chat/**", "/api/search", "/api/eval/**", "/api/agent/**", "/api/conversation/**").permitAll()
                         .anyRequest().authenticated())
                 .httpBasic(basic -> {
                 });

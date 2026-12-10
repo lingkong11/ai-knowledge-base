@@ -35,7 +35,7 @@ public class OneShotQueryUseCase {
 ```
 
 - `RagQueryUseCase.answer`：① `search.apply(spec, question)`；② 逐字段映射 `SourceRef`；③ `renderer.render(question, contextBuilder.build(refs))`；④ `llmPort.call(request)`；⑤ 组 `RagAnswer`。usage 从 `LlmResponse.usage()` 取，total 用 `TokenUsage.totalTokens()`。
-- `OneShotQueryUseCase.run`：① `rag.answer(spec, question)`；② `sessions.call(threadId, writeTool, writeArgsJson)`；③ 组 `OneShotResult`。`threadId` 空抛 `IllegalArgumentException`；`agentAnswer` 取 `ReActCallResult.answer()`，`brakeReason` 取 `.reason().name()`（写工具为 `PAUSED`）。
+- `OneShotQueryUseCase.run`：① `rag.answer(spec, question)`；② `sessions.call(threadId, writeTool, writeArgsJson)`；③ 组 `OneShotResult`。`threadId` 空抛 `IllegalArgumentException`；`agentAnswer` 取 `ReActCallResult.content()`，`brakeReason` 取 `.reason().name()`（写工具为 `PAUSED`）。
 - 顺序保证：先 answer 后 call（测试用调用序列断言）。
 
 ## 3. interfaces（REST）

@@ -14,7 +14,7 @@
 | `LlmResponse(String text, String provider, TokenUsage usage)` | KB-AI-001 | 源码 record |
 | `TokenUsage(int promptTokens, int completionTokens, int totalTokens)` | KB-AI-001 | 源码 record |
 | `AgentSessionUseCase.call(String threadId, String toolName, String argsJson) : ReActCallResult` | KB-AI-005/007 | 源码 |
-| `ReActCallResult(boolean success, String answer, BrakeReason reason)` | KB-AI-004 | 源码 record（`reason().name()` → `PAUSED`） |
+| `ReActCallResult(boolean ok, String content, BrakeReason reason)` | KB-AI-004 | 源码 record（`reason().name()` → `PAUSED`，content 取第二个参数） |
 | `POST /api/agent/approve` / `GET /api/agent/pending/{threadId}` | KB-AI-007 | `AgentController.java` + ControllerTest |
 
 ## 本 change 新增签名（编译期由 vue-tsc 无关，Java 由 javac 校验）

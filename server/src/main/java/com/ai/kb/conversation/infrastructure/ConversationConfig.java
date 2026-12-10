@@ -1,5 +1,7 @@
 package com.ai.kb.conversation.infrastructure;
 
+import com.ai.kb.agent.application.AgentSessionUseCase;
+import com.ai.kb.conversation.application.OneShotQueryUseCase;
 import com.ai.kb.conversation.application.RagQueryUseCase;
 import com.ai.kb.modelgateway.domain.LlmPort;
 import com.ai.kb.modelgateway.domain.PromptRenderer;
@@ -17,5 +19,11 @@ public class ConversationConfig {
     public RagQueryUseCase ragQueryUseCase(HybridRetrievalUseCase retrieval,
                                            PromptRenderer renderer, LlmPort llmPort) {
         return new RagQueryUseCase(retrieval::search, renderer, llmPort);
+    }
+
+    @Bean
+    public OneShotQueryUseCase oneShotQueryUseCase(RagQueryUseCase rag,
+                                                   AgentSessionUseCase sessions) {
+        return new OneShotQueryUseCase(rag, sessions, "leave_apply", "{\"days\":2,\"reason\":\"年假\"}");
     }
 }
