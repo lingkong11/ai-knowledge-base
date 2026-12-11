@@ -27,4 +27,8 @@ public final class BusinessConstants {
     public static final String ERR_USERNAME_EXISTS = "用户名已存在";
     public static final String ERR_INVALID_USERNAME = "用户名必须为 3-32 位字母、数字或下划线";
     public static final String ERR_WEAK_PASSWORD = "口令至少 8 位";
+    public static final String ERR_KB_NAME_INVALID = "知识库名称必须为 1-100 字符";
+    public static final String ERR_KB_DESC_TOO_LONG = "知识库描述不能超过 500 字符";
+    public static final String ERR_KB_CHUNK_INVALID = "chunkSize 必须 200-4000 且 chunkOverlap 小于 chunkSize";
+    public static final String ERR_KB_NOT_FOUND = "知识库不存在";
 }
