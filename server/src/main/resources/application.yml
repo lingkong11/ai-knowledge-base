@@ -56,6 +56,10 @@ embedding:
   model: ${EMBEDDING_MODEL:qwen3.7-text-embedding-flash}
   dim: ${EMBEDDING_DIM:1024}
 
+# ─── 文档上传与入库 ──────────────────────────────────────────
+knowledge:
+  upload-dir: ${KNOWLEDGE_UPLOAD_DIR:./uploads}
+
 # ─── RAG ─────────────────────────────────────────────────────
 rag:
   top-k: ${RAG_TOP_K:5}

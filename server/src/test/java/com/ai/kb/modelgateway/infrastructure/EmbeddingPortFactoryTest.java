@@ -40,6 +40,26 @@ class EmbeddingPortFactoryTest {
     }
 
     @Test
+    void dashScopeWithKeyBuildsPort() {
+        EmbeddingProperties properties = new EmbeddingProperties("dashscope",
+                new EmbeddingProperties.Api("", "sk-test-key"),
+                "qwen3.7-text-embedding-flash", 1024);
+
+        EmbedPort port = EmbeddingPortFactory.create(properties);
+
+        assertEquals("dashscope", port.provider());
+        assertEquals(1024, port.dim());
+    }
+
+    @Test
+    void unsupportedProviderFailsFast() {
+        EmbeddingProperties properties = new EmbeddingProperties("gemini",
+                new EmbeddingProperties.Api("", ""), "gemini-embedding", 768);
+
+        assertThrows(IllegalStateException.class, () -> EmbeddingPortFactory.create(properties));
+    }
+
+    @Test
     void dashScopeWithoutKeyFailsFast() {
         EmbeddingProperties properties = new EmbeddingProperties("dashscope", new EmbeddingProperties.Api("", ""),
                 "qwen3.7-text-embedding-flash", 1024);

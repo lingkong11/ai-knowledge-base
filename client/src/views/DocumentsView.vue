@@ -1,70 +1,101 @@
 <script setup lang="ts">
+import { onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import { listDocuments, uploadDocument } from '../api/client';
+import type { DocumentDto } from '../api/types';
+
 const emit = defineEmits<{ toast: [message: string] }>();
-interface DocRow {
-    name: string; ext: string; color: string; size: string; chunks: string;
-    status: 'COMPLETED' | 'PROCESSING' | 'FAILED' | 'PENDING'; detail: string; time: string;
+const route = useRoute();
+const kbId = typeof route.query.kbId === 'string' ? route.query.kbId : '';
+const docs = ref<DocumentDto[]>([]);
+const error = ref('');
+const uploading = ref(false);
+
+async function load(): Promise<void> {
+  if (!kbId) {
+    error.value = '请先从知识库页选择一个知识库';
+    return;
+  }
+  try {
+    const response = await listDocuments(kbId);
+    docs.value = response.items;
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '加载文档失败';
+  }
 }
-const docs: DocRow[] = [
-    { name: '2026-Q4 产品路线图.pdf', ext: 'PDF', color: '#ef4444', size: '4.2 MB', chunks: '86', status: 'COMPLETED', detail: '已索引 · 向量化完成', time: '12-09 10:24' },
-    { name: '智能问答需求说明书.docx', ext: 'DOC', color: '#2563eb', size: '1.8 MB', chunks: '62', status: 'PROCESSING', detail: '切片生成中 62/100', time: '12-09 10:31' },
-    { name: '需求优先级排期表.xlsx', ext: 'XLS', color: '#059669', size: '890 KB', chunks: '41', status: 'COMPLETED', detail: '已索引 · 向量化完成', time: '12-09 09:12' },
-    { name: 'API-设计规范.md', ext: 'MD', color: '#7c3aed', size: '120 KB', chunks: '0', status: 'FAILED', detail: '解析失败：字体兼容性问题', time: '12-08 18:40' },
-    { name: '竞品分析报告.txt', ext: 'TXT', color: '#0891b2', size: '64 KB', chunks: '0', status: 'PENDING', detail: '等待处理', time: '12-09 10:33' },
-];
-const statusTag: Record<DocRow['status'], string> = {
-    COMPLETED: 'green', PROCESSING: 'amber', FAILED: 'red', PENDING: 'gray',
-};
-function act(row: DocRow): void {
-    const action = row.status === 'FAILED' ? '已重新加入处理队列' :
-        (row.status === 'PROCESSING' ? '查看处理进度' : '预览文档');
-    emit('toast', action);
+
+async function onFile(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  uploading.value = true;
+  error.value = '';
+  try {
+    const result = await uploadDocument(kbId, file);
+    emit('toast', result.status === 'COMPLETED'
+      ? `上传完成，${result.chunkCount} 个切片`
+      : `处理失败：${result.error}`);
+    await load();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '上传失败';
+  } finally {
+    uploading.value = false;
+    input.value = '';
+  }
 }
+
+function statusClass(status: string): string {
+  return status === 'COMPLETED' ? 'green' : status === 'FAILED' ? 'red' : 'amber';
+}
+
+onMounted(load);
 </script>
 
 <template>
   <section>
     <div class="page-head">
       <div>
-        <h1>文档管理 <span style="font-size:14px;color:var(--txt-3);font-weight:500">/ 产品需求文档库</span></h1>
-        <p>拖拽上传，系统自动解析、切片并向量化。</p>
+        <h1>文档管理 <span class="doc-kb">/ {{ kbId || '未选择知识库' }}</span></h1>
+        <p>上传后自动解析、切片、向量化并写入 pgvector。</p>
       </div>
-      <button class="btn primary" @click="emit('toast', '上传入口（后端上传端点待接入）')">↑ 上传文档</button>
+      <label class="btn primary upload-btn">
+        {{ uploading ? '处理中…' : '↑ 上传文档' }}
+        <input type="file" class="doc-file" accept=".pdf,.doc,.docx,.xls,.xlsx,.md,.txt,.html"
+               :disabled="!kbId || uploading" @change="onFile" />
+      </label>
     </div>
 
-    <div class="drop" @click="emit('toast', '文件选择框（原型示意）')">
-      <div class="up-ico">↑</div>
-      <div style="font-weight:600;color:var(--txt)">拖拽文件到此处，或点击上传</div>
-      <div style="font-size:12px;margin-top:5px">支持 PDF / Word / Excel / Markdown / TXT / HTML，单文件 ≤ 100MB</div>
-    </div>
+    <p v-if="error" class="doc-error">{{ error }}</p>
 
-    <div class="sec-title">文档列表 <span class="tag gray" style="margin-left:6px">328</span></div>
+    <div class="sec-title">文档列表 <span class="tag gray">{{ docs.length }}</span></div>
     <div class="card" style="padding:4px 8px">
       <table class="table">
         <thead>
-          <tr><th>文档</th><th>大小</th><th>切片</th><th>状态</th><th>上传时间</th><th style="text-align:right">操作</th></tr>
+          <tr><th>文档</th><th>状态</th><th>切片</th><th>上传时间</th></tr>
         </thead>
         <tbody>
-          <tr v-for="doc in docs" :key="doc.name">
+          <tr v-for="doc in docs" :key="doc.documentId">
             <td>
-              <div class="file-cell">
-                <span class="file-ico" :style="{ background: doc.color }">{{ doc.ext }}</span>
-                <div>
-                  <div style="font-weight:600">{{ doc.name }}</div>
-                  <div style="font-size:11px;color:var(--txt-3)">{{ doc.detail }}</div>
-                </div>
-              </div>
+              <div style="font-weight:600">{{ doc.fileName }}</div>
+              <div v-if="doc.error" class="doc-detail">{{ doc.error }}</div>
             </td>
-            <td>{{ doc.size }}</td>
-            <td>{{ doc.chunks }}</td>
-            <td>
-              <span class="tag" :class="statusTag[doc.status]">{{ doc.status }}</span>
-              <div v-if="doc.status === 'PROCESSING'" class="progress"><i style="width:62%;background:var(--warn)"></i></div>
-            </td>
-            <td>{{ doc.time }}</td>
-            <td style="text-align:right"><button class="btn sm" @click="act(doc)">{{ doc.status === 'FAILED' ? '重试' : (doc.status === 'PROCESSING' ? '进度' : '预览') }}</button></td>
+            <td><span class="tag" :class="statusClass(doc.status)">{{ doc.status }}</span></td>
+            <td>{{ doc.chunkCount }}</td>
+            <td class="doc-detail">{{ doc.documentId }}</td>
+          </tr>
+          <tr v-if="docs.length === 0">
+            <td colspan="4" class="doc-detail">暂无文档</td>
           </tr>
         </tbody>
       </table>
     </div>
   </section>
 </template>
+
+<style scoped>
+.doc-kb { font-size: 14px; color: var(--txt-3); font-weight: 500; }
+.upload-btn { position: relative; overflow: hidden; cursor: pointer; }
+.doc-file { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.doc-error { color: var(--err); font-size: 13px; }
+.doc-detail { font-size: 11px; color: var(--txt-3); }
+</style>

@@ -14,4 +14,12 @@ public class BcryptPasswordVerifier implements PasswordVerifier {
         }
         return encoder.matches(rawPassword, storedHash);
     }
+
+    @Override
+    public String encode(String rawPassword) {
+        if (rawPassword == null || rawPassword.isBlank()) {
+            throw new IllegalArgumentException("口令不能为空");
+        }
+        return encoder.encode(rawPassword);
+    }
 }

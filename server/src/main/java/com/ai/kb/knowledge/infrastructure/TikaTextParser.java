@@ -1,5 +1,6 @@
 package com.ai.kb.knowledge.infrastructure;
 
+import com.ai.kb.knowledge.domain.BinaryTextParser;
 import com.ai.kb.knowledge.domain.TextParser;
 import com.ai.kb.knowledge.domain.ParsedDocument;
 import org.apache.tika.Tika;
@@ -12,7 +13,7 @@ import java.nio.charset.StandardCharsets;
 /**
  * 解析异常统一转成 IllegalStateException，由 IngestUseCase 按单文档兜底，不中断批次。
  */
-public class TikaTextParser implements TextParser {
+public class TikaTextParser implements TextParser, BinaryTextParser {
 
     private final Tika tika = new Tika();
 
@@ -25,6 +26,7 @@ public class TikaTextParser implements TextParser {
         }
     }
 
+    @Override
     public String parse(byte[] bytes) {
         try (ByteArrayInputStream input = new ByteArrayInputStream(bytes)) {
             return tika.parseToString(input);

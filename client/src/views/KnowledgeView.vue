@@ -1,18 +1,48 @@
 <script setup lang="ts">
+import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { createKnowledgeBase, listKnowledgeBases } from '../api/client';
+import type { KnowledgeBaseDto } from '../api/types';
+
 const emit = defineEmits<{ toast: [message: string] }>();
 const router = useRouter();
-const libs = [
-    { tag: '产品研发', tagCls: 'blue', name: '产品需求文档库', desc: '集中管理 PRD、用户故事、交互原型与版本变更记录。', docs: '328', chunks: '6.2k', status: '正常', statusTag: 'pill', bar: 'linear-gradient(90deg,#6366f1,#a855f7)' },
-    { tag: '客户支持', tagCls: 'green', name: '客服知识中心', desc: '常见问题、标准话术与工单处理 SOP，支撑一线快速响应。', docs: '512', chunks: '8.1k', status: '正常', statusTag: 'pill', bar: 'linear-gradient(90deg,#22d3ee,#3b82f6)' },
-    { tag: '人力行政', tagCls: 'amber', name: 'HR 制度库', desc: '员工手册、考勤与报销制度。上次索引重建于 3 天前。', docs: '86', chunks: '1.4k', status: '需重建', statusTag: 'amber', bar: 'linear-gradient(90deg,#f59e0b,#ef4444)' },
-    { tag: '合规', tagCls: 'green', name: '法务与合规', desc: '合同模板、数据合规要求与隐私保护规范。', docs: '154', chunks: '2.9k', status: '正常', statusTag: 'pill', bar: 'linear-gradient(90deg,#10b981,#22d3ee)' },
-    { tag: '技术', tagCls: 'blue', name: '研发技术文档', desc: '架构设计、API 手册与故障排查案例库。', docs: '176', chunks: '3.4k', status: '正常', statusTag: 'pill', bar: 'linear-gradient(90deg,#a855f7,#ec4899)' },
-];
-function open(kb: string): void {
-    emit('toast', `打开「${kb}」`);
-    router.push('/documents');
+const libs = ref<KnowledgeBaseDto[]>([]);
+const showForm = ref(false);
+const name = ref('');
+const description = ref('');
+const error = ref('');
+
+async function load(): Promise<void> {
+  try {
+    const response = await listKnowledgeBases();
+    libs.value = response.items;
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '加载知识库失败';
+  }
 }
+
+async function create(): Promise<void> {
+  if (!name.value.trim()) {
+    emit('toast', '请填写知识库名称');
+    return;
+  }
+  try {
+    await createKnowledgeBase(name.value, description.value);
+    name.value = '';
+    description.value = '';
+    showForm.value = false;
+    emit('toast', '知识库已创建');
+    await load();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '创建失败';
+  }
+}
+
+function open(kb: KnowledgeBaseDto): void {
+  router.push({ path: '/documents', query: { kbId: kb.id } });
+}
+
+onMounted(load);
 </script>
 
 <template>
@@ -22,25 +52,37 @@ function open(kb: string): void {
         <h1>知识库</h1>
         <p>按业务域组织文档，配置切片策略与检索模型。</p>
       </div>
-      <button class="btn primary" @click="emit('toast', '新建知识库（原型示意）')">＋ 新建知识库</button>
+      <button class="btn primary" @click="showForm = !showForm">＋ 新建知识库</button>
     </div>
+
+    <div v-if="showForm" class="card kb-form">
+      <input v-model="name" class="kb-input" placeholder="知识库名称" />
+      <input v-model="description" class="kb-input" placeholder="描述（可选）" />
+      <button class="btn primary" @click="create">创建</button>
+    </div>
+    <p v-if="error" class="kb-error">{{ error }}</p>
+
     <div class="grid kb-grid">
-      <div v-for="kb in libs" :key="kb.name" class="kb-card card" @click="open(kb.name)">
-        <div class="bar" :style="{ background: kb.bar }"></div>
-        <span class="tag" :class="kb.tagCls">{{ kb.tag }}</span>
+      <div v-for="kb in libs" :key="kb.id" class="kb-card card" @click="open(kb)">
+        <div class="bar"></div>
+        <span class="tag green">租户 {{ kb.tenantId }}</span>
         <h3>{{ kb.name }}</h3>
-        <p>{{ kb.desc }}</p>
+        <p>{{ kb.description || '暂无描述' }}</p>
         <div class="kb-meta">
-          <span><b>{{ kb.docs }}</b> 文档</span>
-          <span><b>{{ kb.chunks }}</b> 切片</span>
-          <span v-if="kb.statusTag === 'pill'" class="pill"><i class="dot"></i>{{ kb.status }}</span>
-          <span v-else class="tag amber">{{ kb.status }}</span>
+          <span><b>{{ kb.chunkSize }}</b> 切片大小</span>
+          <span><b>{{ kb.chunkOverlap }}</b> 重叠</span>
+          <span class="pill"><i class="dot"></i>{{ kb.status }}</span>
         </div>
       </div>
-      <div class="kb-card card" style="border-style:dashed;display:flex;align-items:center;justify-content:center;flex-direction:column;color:var(--txt-2);gap:8px" @click="emit('toast', '新建知识库')">
-        <div style="font-size:28px;font-weight:300">＋</div>
-        <div>新建知识库</div>
-      </div>
+      <div v-if="libs.length === 0 && !error" class="kb-card card empty">还没有知识库，点击右上角新建。</div>
     </div>
   </section>
 </template>
+
+<style scoped>
+.kb-form { display: flex; gap: 10px; padding: 14px; margin-bottom: 16px; align-items: center; }
+.kb-input { flex: 1; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--txt); font: inherit; }
+.kb-error { color: var(--err); font-size: 13px; }
+.empty { display: flex; align-items: center; justify-content: center; color: var(--txt-3); border-style: dashed; }
+.bar { height: 4px; background: linear-gradient(90deg, #6366f1, #a855f7); }
+</style>

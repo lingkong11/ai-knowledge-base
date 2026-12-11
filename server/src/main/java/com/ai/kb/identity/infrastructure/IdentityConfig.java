@@ -1,7 +1,9 @@
 package com.ai.kb.identity.infrastructure;
 
 import com.ai.kb.identity.application.LoginUseCase;
+import com.ai.kb.identity.application.RegisterUseCase;
 import com.ai.kb.identity.application.TenantResolver;
+import com.ai.kb.identity.application.TenantStore;
 import com.ai.kb.identity.domain.AuthPrincipal;
 import com.ai.kb.identity.domain.PasswordVerifier;
 import com.ai.kb.identity.domain.PrincipalProvider;
@@ -39,6 +41,17 @@ public class IdentityConfig {
     public LoginUseCase loginUseCase(UserStore userStore, PasswordVerifier passwordVerifier,
                                      TokenIssuer tokenIssuer) {
         return new LoginUseCase(userStore, passwordVerifier, tokenIssuer);
+    }
+
+    @Bean
+    public TenantStore tenantStore(JdbcTemplate jdbc) {
+        return new JdbcTenantStore(jdbc);
+    }
+
+    @Bean
+    public RegisterUseCase registerUseCase(UserStore userStore, TenantStore tenantStore,
+                                           PasswordVerifier passwordVerifier, TokenIssuer tokenIssuer) {
+        return new RegisterUseCase(userStore, tenantStore, passwordVerifier, tokenIssuer);
     }
 
     @Bean

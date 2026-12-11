@@ -34,8 +34,12 @@ public class IngestUseCase {
     }
 
     public IngestResult ingest(ParsedDocument document) {
+        return ingest(document, chunkSize, overlap);
+    }
+
+    public IngestResult ingest(ParsedDocument document, int effectiveChunkSize, int effectiveOverlap) {
         String text = parser.parse(document);
-        List<DocumentChunkDraft> drafts = policy.chunk(text, document.fileName(), chunkSize, overlap);
+        List<DocumentChunkDraft> drafts = policy.chunk(text, document.fileName(), effectiveChunkSize, effectiveOverlap);
         List<String> contents = drafts.stream().map(DocumentChunkDraft::content).toList();
         List<float[]> vectors = embedPort.embed(contents);
         if (vectors.size() != drafts.size()) {

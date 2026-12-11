@@ -27,7 +27,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> {
                     if (authEnabled) {
-                        auth.requestMatchers("/api/health", "/api/auth/login").permitAll()
+                        auth.requestMatchers("/api/health", "/api/auth/login", "/api/auth/register").permitAll()
                                 .anyRequest().authenticated();
                     } else {
                         auth.anyRequest().permitAll();
