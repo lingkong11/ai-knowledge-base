@@ -1,0 +1,94 @@
+# KB-AI-006 — G3 任务卡表
+
+- 类型：Build-Change（L2）
+- 分支：`feat/KB-AI-006`（起点 `32a7752`）
+- G3 状态：待用户确认
+- 依赖：T1 → T3 → T4；T2 可与 T1 并行但共用 `LlmPortFactory`，本轮串行；T5 收口全部。
+
+## T1 — Token 计量与请求维度落库
+
+- 目标：实现 SHALL-1/2/3。按 traceId 聚合所有 LLM call/stream usage，请求结束写 `token_usage_log`，提供按 traceId 的租户内只读查询。
+- 范围文件：
+  - `server/src/main/java/com/ai/kb/shared/domain/{TokenCounts,TokenUsageLog,TokenUsageStore,DegradeReason}.java`
+  - `server/src/main/java/com/ai/kb/shared/application/TokenMeter.java`
+  - `server/src/main/java/com/ai/kb/shared/infrastructure/{JdbcTokenUsageStore,TokenMeterInterceptor,MdcTaskDecorator,WebMvcConfig}.java`
+  - `server/src/main/java/com/ai/kb/shared/interfaces/TokenUsageController.java`
+  - `server/src/main/resources/schema.sql`、`docs/docker/init.sql`
+  - `server/src/test/java/com/ai/kb/shared/**`（TokenMeterTest / JdbcTokenUsageStoreTest / TokenMeterInterceptorTest / MdcTaskDecoratorTest / TokenUsageControllerTest）
+- 第一证据（红灯）：`TokenMeterTest` 引用不存在的 `drain(traceId)`，编译/测试失败。
+- 验收：
+  - `register/add/drain` 按 traceId 聚合，SSE 异步两个 traceId 并发不串号；drain 后不残留。
+  - 流结束帧 usage 可计入；无 usage 时不写库。
+  - 同 `(tenant_id, trace_id)` 重复落库幂等；跨租户查询返回 `[]`。
+  - `api_call_log` 表结构与 `/api/logs` 契约不变。
+- 验证命令：`mvn -f server/pom.xml -q '-Dmaven.repo.local=E:/repo' -Dtest='TokenMeterTest,JdbcTokenUsageStoreTest,TokenMeterInterceptorTest,MdcTaskDecoratorTest,TokenUsageControllerTest' test`
+- DoD：红灯→绿灯证据、定向测试 EXIT=0、lint staged 零 block、commit。
+
+## T2 — Resilience4j 限流熔断
+
+- 目标：实现 SHALL-4/5。Bulkhead 并发限流 + CircuitBreaker 失败熔断，拒绝码映射 429/503。
+- 范围文件：
+  - `server/pom.xml`（`resilience4j-bulkhead:2.4.0`、`resilience4j-circuitbreaker:2.4.0`）
+  - `server/src/main/java/com/ai/kb/modelgateway/application/{ResilienceLlmPort,LlmRejectedException}.java`
+  - `server/src/main/java/com/ai/kb/modelgateway/infrastructure/LlmPortFactory.java`（装配 Metering→Resilience→Retry→base）
+  - `server/src/main/java/com/ai/kb/shared/interfaces/GlobalExceptionHandler.java`
+  - `server/src/main/resources/application.yml`、`.env.example`
+  - `server/src/test/java/com/ai/kb/modelgateway/**`（ResilienceLlmPortTest / LlmPortFactoryWiringTest / GlobalExceptionHandlerTest）
+- 第一证据（红灯）：`ResilienceLlmPortTest` 引用不存在的类，测试失败。
+- 验收：
+  - `maxConcurrentCalls=1` 时第二个调用被拒 → `RATE_LIMITED` → 429；不进入 delegate。
+  - 失败率超阈值后 OPEN → `CIRCUIT_OPEN` → 503；等待后 HALF_OPEN 探测成功关闭。
+  - 首块后异常不重放（沿用 `RetryingLlmPort` 语义）。
+  - 全部阈值来自 `llm.resilience.*`，默认宽松。
+- 验证命令：`mvn -f server/pom.xml -q '-Dmaven.repo.local=E:/repo' -Dtest='ResilienceLlmPortTest,LlmPortFactoryWiringTest,GlobalExceptionHandlerTest' test`
+- DoD：红灯→绿灯证据、定向测试 EXIT=0、依赖可解析、lint staged 零 block、commit。
+
+## T3 — Token 预算降级与可见字段
+
+- 目标：实现 SHALL-6/7/8。prompt 估算与 context 截断、超预算可见降级、服务端响应字段贯通。
+- 范围文件：
+  - `server/src/main/java/com/ai/kb/modelgateway/application/TokenBudgetGuard.java`
+  - `server/src/main/java/com/ai/kb/conversation/application/{ContextTruncator,RagQueryUseCase}.java`
+  - `server/src/main/java/com/ai/kb/conversation/domain/RagAnswer.java`
+  - `server/src/main/java/com/ai/kb/modelgateway/interfaces/ChatDtos.java`
+  - `server/src/main/java/com/ai/kb/conversation/interfaces/ConversationController.java`、`modelgateway/interfaces/ChatController.java`
+  - `server/src/main/resources/application.yml`、`.env.example`
+  - `server/src/test/java/com/ai/kb/{modelgateway,conversation}/**`（TokenBudgetGuardTest / ContextTruncatorTest / RagQueryUseCaseTest / DoneDtoContractTest）
+- 第一证据（红灯）：`TokenBudgetGuardTest` 引用不存在的方法，测试失败。
+- 验收：
+  - 超 prompt 预算 → 削掉低分 context、保留 system/question；仍超限 → 返回 `degraded=true, reason=CONTEXT_TRUNCATED`。
+  - 累计超总预算 → 不调用模型，返回 `degraded=true, reason=TOKEN_BUDGET`。
+  - Agent 既有 `BudgetGuard` 原因码不变；降级不是静默空答案。
+  - 旧客户端缺少 `degraded/reason` 时解析正常。
+- 验证命令：`mvn -f server/pom.xml -q '-Dmaven.repo.local=E:/repo' -Dtest='TokenBudgetGuardTest,ContextTruncatorTest,RagQueryUseCaseTest,DoneDtoContractTest' test`
+- DoD：红灯→绿灯证据、定向测试 EXIT=0、lint staged 零 block、commit。
+
+## T4 — 前端降级提示与 K11 文档
+
+- 目标：完成 SHALL-8 的"用户可见"，并把 K11 从"规划中"更新为"已落地"。
+- 范围文件：
+  - `client/src/api/types.ts`（`RagAnswerDto` / `DoneDto` 增可选 `degraded?` / `reason?`）
+  - `client/src/views/ChatView.vue`（done 分支显示轻量提示）
+  - `client/tests/*.test.ts`（新增字段解析与兼容性测试）
+  - `guide/week2-agent/K11-工程化映射.md`（状态、代码落点、证据引用）
+- 第一证据（红灯）：前端测试断言 `degraded` 字段解析，当前类型/逻辑不存在。
+- 验收：`degraded=true` 显示"已降级：<reason>"；字段缺省不报错；32+ 前端测试全绿。
+- 验证命令：`cd client && npm test && ./node_modules/.bin/vue-tsc --noEmit && npm run build`
+- DoD：红灯→绿灯证据、前端门禁 EXIT=0、lint staged 零 block、commit。
+
+## T5 — G4 收口与证据
+
+- 目标：全量门禁 + 真实 HTTP 冒烟 + evidence.md。
+- 范围文件：`openspec/changes/KB-AI-006/evidence.md`（仅文档；如门禁暴露缺陷则回对应卡修复）
+- 验收：
+  - 后端全量测试 0 失败，JaCoCo ≥90%；前端全绿；lint `--staged` / `--dupes` 零 block。
+  - 真实 HTTP：注册用户 → 调 chat/stream → `GET /api/logs/tokens?traceId=` 返回 token 记录；构造超限/拒绝看到 reason 与 429/503。
+  - 契约逐字段对齐 `contract.md`；记录 tree、命令、退出码、复用记录。
+- 验证命令：`mvn -f server/pom.xml -q '-Dmaven.repo.local=E:/repo' test` + 前端三件套 + `dev_loop_lint.py --dupes` + curl 冒烟。
+- DoD：evidence.md 齐全，G4 通过；合并需用户单独确认。
+
+## 红账本
+
+| id | 现象 | 根因 | 责任卡 | 截止门 | 状态 |
+|---|---|---|---|---|---|
+| — | 暂无 | — | — | — | 清空 |

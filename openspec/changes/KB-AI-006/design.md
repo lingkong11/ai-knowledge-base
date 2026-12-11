@@ -1,7 +1,12 @@
 # KB-AI-006 — G2 设计
 
-- 状态：G2 待用户确认
+- 状态：G2 已确认（2026-12-11 13:45 +08:00），进入 G3
 - 前置：`proposal.md`（G1 已确认）+ `contract.md`（契约已冻结）
+
+G2 确认记录：
+- gate: G2 | by: 用户 | channel: WorkBuddy 对话（问答选择） | at: 2026-12-11 13:45 +08:00
+- quote: 「确认，进入 G3」
+- scope: design.md 的模块边界、装饰顺序、traceId 聚合与 MdcTaskDecorator、T1–T5 卡表预告。
 - 依赖验证：`mvn dependency:get -Dartifact=io.github.resilience4j:resilience4j-bulkhead:2.4.0` / `...circuitbreaker:2.4.0` 均 EXIT=0
 
 ## 1. 选型与模块边界
