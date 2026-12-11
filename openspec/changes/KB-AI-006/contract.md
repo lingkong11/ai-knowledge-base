@@ -33,12 +33,15 @@ CREATE INDEX IF NOT EXISTS idx_token_usage_trace ON token_usage_log(tenant_id, t
 - `TokenMeter`（shared/application）：`add(traceId, TokenUsage)` / `drain(traceId)`，按 traceId 聚合，供同步与 SSE 异步线程共用。
 - `TokenMeterInterceptor`：web `afterCompletion` 调用 `drain` 写 `token_usage_log`；无 usage 不写库。
 
-## 3. 韧性装饰器
+## 3. 韧性装饰器（Resilience4j）
 
-- 装饰顺序（外→内）：`ConcurrencyLimiterLlmPort` → `CircuitBreakerLlmPort` → `RetryingLlmPort` → base provider。
-- `ConcurrencyLimiterLlmPort`：信号量获取失败抛 `LlmRejectedException(RATE_LIMITED)`，失败前不进入 delegate，不影响已推送首块。
-- `CircuitBreakerLlmPort`：CLOSED 统计失败率；达到阈值转 OPEN；OPEN 期间抛 `LlmRejectedException(CIRCUIT_OPEN)`；open 时长后转 HALF_OPEN 放行有限探测，成功关闭、失败重新 OPEN。
+- 依赖：`io.github.resilience4j:resilience4j-bulkhead:2.4.0`、`io.github.resilience4j:resilience4j-circuitbreaker:2.4.0`（以及必要 core 传递依赖）。
+- 不使用 `resilience4j-spring-boot4` starter / 注解 AOP；在 `LlmPortFactory` 里程序化构建实例并装饰，避免与现有 `@RestController` 日志切面相互干扰。
+- 装饰顺序（外→内）：`ResilienceLlmPort(Bulkhead → CircuitBreaker → RetryingLlmPort → base provider)`。
+- **Bulkhead（并发限流）**：`maxConcurrentCalls = llm.resilience.max-concurrent`，`maxWaitingDuration = 0`；获取不到许可抛 `BulkheadFullException`，映射为 `LlmRejectedException(RATE_LIMITED)`，不进入 delegate，不影响已推送首块。
+- **CircuitBreaker（失败熔断）**：`failureRateThreshold = 50%`、`minimumNumberOfCalls = 5`、`slidingWindowSize = 20`、`waitDurationInOpenState = 30s`、`permittedNumberOfCallsInHalfOpenState = 2`（均配置化）；OPEN 期间 `CallNotPermittedException` 映射为 `LlmRejectedException(CIRCUIT_OPEN)`；HALF_OPEN 探测成功关闭、失败重新 OPEN。
 - 原因码枚举：`RATE_LIMITED`、`CIRCUIT_OPEN`、`TOKEN_BUDGET`、`CONTEXT_TRUNCATED`、`NONE`。
+- 配置键沿用 `llm.resilience.*`；Bulkhead 对应 `max-concurrent`，CircuitBreaker 对应 `failure-rate-threshold` / `minimum-calls` / `open-duration-ms`，其余取 Resilience4j 默认值并在 design 中固定。
 
 ## 4. HTTP 契约
 

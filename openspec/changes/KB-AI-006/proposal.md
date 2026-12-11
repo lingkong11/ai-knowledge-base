@@ -2,9 +2,14 @@
 
 - 类型：Build-Change（L2；跨 shared / modelgateway / conversation / agent / interfaces / client）
 - 日期：2026-12-11
-- 状态：G1 待用户确认
+- 状态：G1 已确认（2026-12-11 13:35 +08:00），进入 G2
 - 分支：`feat/KB-AI-006`（从 dev@32a7752）
 - 授权：用户 2026-12-11 13:29 指令「@skill:develop-loop-skill 进入 KB-AI-006」
+
+G1 确认记录：
+- gate: G1 | by: 用户 | channel: WorkBuddy 对话（问答选择） | at: 2026-12-11 13:35 +08:00
+- quote: 「确认，进入 G2」「新建 token_usage_log」「API 字段 + 前端提示」「引入 Resilience4j」
+- scope: proposal.md 的范围/非目标/SHALL 验收与 contract.md 的契约；Q1/Q2/Q3 按上述选择执行，Q3 覆盖原“零新依赖”推荐。
 
 ## 现象与根因
 
@@ -20,7 +25,7 @@ K11 的四条工程化映射里，"LLM 在事务外"已由现有 application/inf
 ## 目标
 
 1. **请求维度 Token 计量**：新增 `token_usage_log` 表与 `TokenMeterInterceptor`，按 traceId 汇总本请求所有 LLM call/stream 的 prompt/completion/total tokens，请求结束落库；新增按 traceId 查询的只读端点。
-2. **限流与熔断**：在 `LlmPort` 外层加 JDK-only 装饰器——并发信号量限流 + 失败率熔断，配置化阈值，拒绝时返回明确原因码并映射为 429/503，不静默失败。
+2. **限流与熔断**：引入 Resilience4j 2.4.0 core 模块（Bulkhead 并发限流 + CircuitBreaker 失败熔断），以程序化装饰器包在 `LlmPort` 外层，配置化阈值；拒绝时返回明确原因码并映射为 429/503，不静默失败。
 3. **预算降级**：prompt 调用前做 token 估算与上下文截断；累计 usage 超预算时走可见降级（明确提示 + reason），不再继续调用模型；Agent 现有 `BudgetGuard` 原因码与新预算对齐。
 4. **降级可见**：SSE `done` 与 RAG 回答增 `degraded` / `reason` 字段（默认 false/null，向后兼容）；前端问答页对 degraded 显示轻量提示。
 5. **证据与文档**：更新 K11 状态、补 G4 evidence，纳入常规门禁。
@@ -28,7 +33,7 @@ K11 的四条工程化映射里，"LLM 在事务外"已由现有 application/inf
 ## 非目标
 
 - 不改事务边界（LLM 调用在事务外已满足，本次只做工程化保护）。
-- 不引入新依赖（推荐 JDK-only 装饰器；若选 Resilience4j 需重新评估 G1）。
+- 不使用 Resilience4j Spring Boot starter / 注解 AOP：只用 core 模块程序化装饰 `LlmPort`，避免与现有 `@RestController` 日志切面互相干扰。
 - 不做"降模型"策略，只做上下文截断 + 明确提示。
 - 不改鉴权、租户隔离与现有检索契约；tenantId 仍只取 principal。
 - 不 push、不打 tag、不部署；合并需用户确认。
@@ -50,14 +55,14 @@ K11 的四条工程化映射里，"LLM 在事务外"已由现有 application/inf
 - type = Build-Change（L2）：G1 规格 → G2 方案 → G3 卡表 → 内环 → G4 → G4.5。
 - 涉及新表、新端点、新响应字段与配置契约，冻结于 `contract.md` 后再开工。
 
-## 开放决策（G1 确认时一并回答）
+## G1 决策记录
 
-- **Q1 Token 落点**：推荐新建 `token_usage_log`（不改 `api_call_log` 现有列与查询契约）；备选扩展 `api_call_log` 三列。
-- **Q2 降级可见性**：推荐 API 增 `degraded/reason` + 前端 ChatView 小提示；备选仅后端响应与日志，前端不动。
-- **Q3 韧性实现**：推荐 JDK-only 轻量装饰器（Semaphore + 简单熔断，零新依赖）；备选 Resilience4j（新依赖、配置更复杂）。
+- **Q1 Token 落点**：新建 `token_usage_log`（不改 `api_call_log` 现有列与查询契约）。
+- **Q2 降级可见性**：API 增 `degraded/reason` + 前端 ChatView 小提示。
+- **Q3 韧性实现**：引入 Resilience4j 2.4.0 core 模块（用户选择，覆盖原“零新依赖”推荐）；程序化 Bulkhead + CircuitBreaker，不用 starter/注解 AOP。
 
 ## 依赖与风险
 
-- 依赖现有 `TokenUsage`、`LlmPort`、`RetryingLlmPort`、`BudgetGuard`、`CallLogger` 与 MDC traceId，不需要新基础组件。
+- 依赖现有 `TokenUsage`、`LlmPort`、`RetryingLlmPort`、`BudgetGuard`、`CallLogger` 与 MDC traceId；新增 Resilience4j 2.4.0 core 依赖。
 - 风险：SSE 异步线程不共享 ThreadLocal，计量器必须按 traceId 聚合而不是 ThreadLocal（否则流式 token 丢失）。
 - 风险：熔断阈值过低会误伤正常流量，默认值取宽松（50% 失败率 / 5 次最小调用 / 30s 开放），并全部配置化。
