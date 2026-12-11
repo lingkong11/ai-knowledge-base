@@ -28,6 +28,7 @@
         <tika.version>2.9.1</tika.version>
         <minio.version>8.5.7</minio.version>
         <hutool.version>5.8.24</hutool.version>
+        <resilience4j.version>2.4.0</resilience4j.version>
     </properties>
 
     <!-- 所有 AI 依赖版本由官方 BOM 统一管理，禁止硬编码版本号 -->
@@ -152,6 +153,18 @@
             <artifactId>jjwt-jackson</artifactId>
             <version>${jjwt.version}</version>
             <scope>runtime</scope>
+        </dependency>
+
+        <!-- ─── KB-AI-006: 程序化 Resilience4j（不用 starter/注解 AOP）─── -->
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-bulkhead</artifactId>
+            <version>${resilience4j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-circuitbreaker</artifactId>
+            <version>${resilience4j.version}</version>
         </dependency>
 
         <!-- ─── Test ─────────────────────────────────────────────── -->

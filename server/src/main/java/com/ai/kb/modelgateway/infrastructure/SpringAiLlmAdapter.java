@@ -12,6 +12,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * 标准 Spring AI ChatClient 适配器。真实模型只走标准 API，不手写 HTTP 请求。
@@ -46,6 +47,7 @@ public class SpringAiLlmAdapter implements LlmPort {
 
     @Override
     public void stream(LlmRequest request, LlmStreamSink sink) {
+        AtomicReference<TokenUsage> lastUsage = new AtomicReference<>();
         chatClient.prompt()
                 .system(request.system())
                 .user(request.user())
@@ -53,12 +55,13 @@ public class SpringAiLlmAdapter implements LlmPort {
                 .chatResponse()
                 .timeout(Duration.ofMillis(timeoutMs))
                 .doOnNext(response -> {
+                    lastUsage.set(toUsage(response));
                     String text = response.getResult().getOutput().getText();
                     if (text != null && !text.isEmpty()) {
                         sink.accept(new LlmChunk(text, false));
                     }
                 })
-                .doOnComplete(() -> sink.accept(LlmChunk.end()))
+                .doOnComplete(() -> sink.accept(LlmChunk.end(lastUsage.get())))
                 .blockLast();
     }
 
