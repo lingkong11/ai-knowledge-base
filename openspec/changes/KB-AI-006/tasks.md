@@ -28,6 +28,19 @@ G3 确认记录：
   - `api_call_log` 表结构与 `/api/logs` 契约不变。
 - 验证命令：`mvn -f server/pom.xml -q '-Dmaven.repo.local=E:/repo' -Dtest='TokenMeterTest,JdbcTokenUsageStoreTest,TokenMeterInterceptorTest,MdcTaskDecoratorTest,TokenUsageControllerTest' test`
 - DoD：红灯→绿灯证据、定向测试 EXIT=0、lint staged 零 block、commit。
+- 状态：in_review；commit `672279e`。
+
+**T1 执行报告**
+
+- 改动文件：18 个（4 个 shared/domain 值对象与端口、TokenMeter、JdbcTokenUsageStore、TokenMeterInterceptor、MdcTaskDecorator(+Config)、TokenUsageController、ObservabilityConfig、schema.sql/init.sql、5 个测试类）。
+- 命令与结果：
+  - 红灯：`mvn ... -Dtest=TokenMeterTest,JdbcTokenUsageStoreTest,TokenMeterInterceptorTest,MdcTaskDecoratorTest,TokenUsageControllerTest test` → EXIT=1，`DegradeReason` / `TokenMeter` 等类不存在。
+  - 绿灯：同命令 → EXIT=0；15 tests / 0 failures / 0 errors。
+  - 影响面：`SchemaInitializationTest,CallLogControllerTest,ApiLogAspectTest` → EXIT=0。
+  - lint：`dev_loop_lint.py --staged` → clean（修正过一次 DL020 注释）。
+- 验收对照：SHALL-1（按 traceId 聚合、异步不串号、drain 后清空）、SHALL-2（afterCompletion 落库、幂等）、SHALL-3（租户过滤、跨租户空列表）均已断言；`api_call_log` 未改。
+- 偏差：原计划的 `WebMvcConfig` 改为 `ObservabilityConfig` 内 `WebMvcConfigurer` Bean；`MdcTaskDecorator` 用独立 `MdcTaskDecoratorConfig` 静态 BPP 挂载，避免配置项被提前实例化。H2 不支持 PG 的 `ON CONFLICT DO NOTHING`，改用 `WHERE NOT EXISTS` + 唯一索引 + `DuplicateKeyException` 兜底，PG 行为等价。
+- 风险：无未解决风险；实际 PG 冒烟留到 T5。
 
 ## T2 — Resilience4j 限流熔断
 
