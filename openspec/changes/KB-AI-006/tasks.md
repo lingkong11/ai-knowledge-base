@@ -173,9 +173,19 @@ G3 确认记录：
   - 契约逐字段对齐 `contract.md`；记录 tree、命令、退出码、复用记录。
 - 验证命令：`mvn -f server/pom.xml -q '-Dmaven.repo.local=E:/repo' test` + 前端三件套 + `dev_loop_lint.py --dupes` + curl 冒烟。
 - DoD：evidence.md 齐全，G4 通过；合并需用户单独确认。
+- 状态：in_progress（BLOCKED）；`evidence.md` 已写入，G4 未通过，G4.5 未执行。
+
+**T5 阶段报告（阻塞）**
+
+- 已完成：后端全量 `307 tests / 0 failures / 0 errors / 0 skipped`；Server 行覆盖 `2142/2354 = 90.99%`；前端 37 tests + `vue-tsc --noEmit` + `vite build` EXIT=0（复用 T4 未变树）；`dev_loop_lint.py --dupes` → `lint: clean`；R1 已清除。
+- 阻塞：真实 HTTP 冒烟缺数据库访问凭据。本机 5432 空密码与 `postgres` 密码均认证失败；Docker 守护进程未运行；临时 trust 集群被 Windows 管理员启动策略拒绝。
+- 用户决策：`gate=G4-HTTP-skip | by=用户 | channel=WorkBuddy 问答 | at=2026-12-11 | quote=跳过 HTTP 冒烟 | scope=记录阻塞、T5 未完成、G4 不通过、不合并`。
+- 产物：`openspec/changes/KB-AI-006/evidence.md`（含树、环境、命令、退出码、契约对齐、阻塞证据与后续条件）。
+- 风险：429/503、`degraded/reason`、token 落库均只有单测证据，缺端到端响应证据；不据此判定 G4 通过。
+- 下一步：用户提供 PostgreSQL 密码或授权临时信任回环连接 → 补跑 curl 冒烟 → 更新 evidence.md → 再请求 G4.5 合并确认。
 
 ## 红账本
 
 | id | 现象 | 根因 | 责任卡 | 截止门 | 状态 |
 |---|---|---|---|---|---|
-| — | 暂无 | — | — | — | 清空 |
+| R1 | 后端全量 `ConversationStreamTest` 2 errors：`Only void methods can doNothing()` | T3b 把 `RagQueryUseCase.stream()` 改为返回 `StreamResult`，旧测试仍用 `doNothing()` / 返回 null 的 `doAnswer()` | T3b（G4 回归修复） | G4 | 已清除：commit `55a36fa`，定向与全量均绿 |
