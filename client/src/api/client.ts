@@ -55,7 +55,7 @@ async function parseJson<T>(response: Response): Promise<T> {
     return body as T;
 }
 
-function authHeaders(extra?: Record<string, string>): Record<string, string> {
+export function authHeaders(extra?: Record<string, string>): Record<string, string> {
     const headers: Record<string, string> = { ...(extra ?? {}) };
     const authorization = tokenToHeader(tokenStore.get());
     if (authorization) {

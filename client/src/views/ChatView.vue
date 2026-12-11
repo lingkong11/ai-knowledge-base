@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, nextTick, onMounted } from 'vue';
-import { fetchHealth, listKnowledgeBases, ragQuery } from '../api/client';
+import { authHeaders, fetchHealth, listKnowledgeBases, ragQuery } from '../api/client';
 import type { ChunkDto, DoneDto, ErrorDto, KnowledgeBaseDto } from '../api/types';
 import { buildRagStreamUrl } from '../api/kb';
 import { parseSseChunk } from '../domain/sse';
@@ -87,6 +87,7 @@ async function sendStream(q: string, id: string): Promise<void> {
         // KB-AI-017: 流式走 RAG 端点，带知识库范围；来源在流结束后另调 query 拉取。
         const response = await fetch(buildRagStreamUrl('/api/conversation/stream', q, scopeKbIds()), {
             signal: abortController.signal,
+            headers: authHeaders(),
         });
         if (!response.ok || !response.body) {
             throw new Error(`HTTP ${response.status}`);

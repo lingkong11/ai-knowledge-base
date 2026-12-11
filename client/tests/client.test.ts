@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildStreamUrl, joinApiPath } from '../src/api/client.ts';
+import { authHeaders, buildStreamUrl, joinApiPath } from '../src/api/client.ts';
+import { tokenStore } from '../src/stores/auth.ts';
 
 test('buildStreamUrl 对 question 做 URL 编码', () => {
   const url = buildStreamUrl('/api/chat/stream', '差旅报销标准是什么？');
@@ -25,4 +26,15 @@ test('joinApiPath 规范化斜杠', () => {
 
 test('joinApiPath 保留路径参数占位符', () => {
   assert.equal(joinApiPath('/api', '/agent/pending/{threadId}'), '/api/agent/pending/{threadId}');
+});
+
+test('authHeaders 为流式请求带上 Bearer token', () => {
+  tokenStore.set('stream-token');
+  assert.deepEqual(authHeaders(), { Authorization: 'Bearer stream-token' });
+  tokenStore.clear();
+});
+
+test('authHeaders 无 token 时不带 Authorization', () => {
+  tokenStore.clear();
+  assert.deepEqual(authHeaders(), {});
 });
