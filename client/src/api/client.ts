@@ -10,7 +10,21 @@ import type {
     AgentApproveRequest,
     EvalReport,
     RerankComparison,
+    LoginResponse,
+    KnowledgeBaseDto,
+    KnowledgeBaseListResponse,
+    DocumentDto,
+    DocumentListResponse,
 } from './types';
+import { tokenStore, tokenToHeader } from '../stores/auth.ts';
+import {
+    kbCreateBody,
+    kbListPath,
+    kbPath,
+    docListPath,
+    docUploadPath,
+    buildDocForm,
+} from './kb.ts';
 
 /** 规范化 API 路径：确保单一前导斜杠、无尾随斜杠。无 DOM/fetch 依赖，便于 node 单测。 */
 export function joinApiPath(base: string, path: string): string {
@@ -39,17 +53,26 @@ async function parseJson<T>(response: Response): Promise<T> {
     return body as T;
 }
 
+function authHeaders(extra?: Record<string, string>): Record<string, string> {
+    const headers: Record<string, string> = { ...(extra ?? {}) };
+    const authorization = tokenToHeader(tokenStore.get());
+    if (authorization) {
+        headers.Authorization = authorization;
+    }
+    return headers;
+}
+
 async function postJson<T>(path: string, payload: unknown): Promise<T> {
     const response = await fetch(joinApiPath(API_BASE, path), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(payload),
     });
     return parseJson<T>(response);
 }
 
 async function getJson<T>(path: string): Promise<T> {
-    const response = await fetch(joinApiPath(API_BASE, path));
+    const response = await fetch(joinApiPath(API_BASE, path), { headers: authHeaders() });
     return parseJson<T>(response);
 }
 
@@ -99,4 +122,35 @@ export function evalReport(): Promise<EvalReport> {
 
 export function rerankReport(): Promise<RerankComparison> {
     return getJson<RerankComparison>('/eval/rerank-report');
+}
+
+export function login(username: string, password: string): Promise<LoginResponse> {
+    return postJson<LoginResponse>('/auth/login', { username, password });
+}
+
+export function register(username: string, password: string): Promise<LoginResponse> {
+    return postJson<LoginResponse>('/auth/register', { username, password });
+}
+
+export function listKnowledgeBases(): Promise<KnowledgeBaseListResponse> {
+    return getJson<KnowledgeBaseListResponse>(kbListPath());
+}
+
+export function createKnowledgeBase(name: string, description = '',
+                                     chunkSize = 800, chunkOverlap = 80): Promise<KnowledgeBaseDto> {
+    return postJson<KnowledgeBaseDto>(kbListPath(),
+        kbCreateBody(name, description, chunkSize, chunkOverlap));
+}
+
+export function listDocuments(kbId: string): Promise<DocumentListResponse> {
+    return getJson<DocumentListResponse>(docListPath(kbId));
+}
+
+export async function uploadDocument(kbId: string, file: File): Promise<DocumentDto> {
+    const response = await fetch(joinApiPath(API_BASE, docUploadPath(kbId)), {
+        method: 'POST',
+        headers: authHeaders(),
+        body: buildDocForm(file),
+    });
+    return parseJson<DocumentDto>(response);
 }

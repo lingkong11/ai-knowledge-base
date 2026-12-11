@@ -118,3 +118,40 @@ export interface RerankComparison {
     improvedCases: number;
     regressedCases: number;
 }
+
+export interface LoginResponse {
+    token: string;
+    tokenType: string;
+    expiresIn: number;
+    userId: string;
+    tenantId: string;
+    role: string;
+}
+
+export interface KnowledgeBaseDto {
+    id: string;
+    tenantId: string;
+    name: string;
+    description: string;
+    chunkSize: number;
+    chunkOverlap: number;
+    status: string;
+    createdAt: string;
+}
+
+export interface KnowledgeBaseListResponse {
+    items: KnowledgeBaseDto[];
+}
+
+export interface DocumentDto {
+    documentId: string;
+    kbId: string;
+    fileName: string;
+    status: string;
+    chunkCount: number;
+    error: string;
+}
+
+export interface DocumentListResponse {
+    items: DocumentDto[];
+}

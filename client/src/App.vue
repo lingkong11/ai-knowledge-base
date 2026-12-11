@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useThemeStore, THEMES } from './stores/theme';
+import { tokenStore } from './stores/auth';
 
 const route = useRoute();
+const router = useRouter();
 const theme = useThemeStore();
 const toastText = ref('');
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -28,6 +30,11 @@ const navGroups = [
 ];
 
 const currentTitle = computed(() => (route.meta.title as string) ?? '工作台');
+
+async function logout(): Promise<void> {
+  tokenStore.clear();
+  await router.push('/login');
+}
 
 function showToast(message: string): void {
     toastText.value = message;
@@ -61,8 +68,8 @@ function showToast(message: string): void {
         <div class="user-mini">
           <div class="avatar">陈</div>
           <div>
-            <div style="color:#fff;font-weight:600">陈知远</div>
-            <div style="color:var(--txt-3)">企业管理员</div>
+            <div style="color:#fff;font-weight:600">已登录用户</div>
+            <button class="logout" style="background:none;border:0;color:var(--txt-3);cursor:pointer;padding:0;font-size:11px" @click="logout">退出登录</button>
           </div>
         </div>
       </div>
