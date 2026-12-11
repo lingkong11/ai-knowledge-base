@@ -20,8 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -56,7 +56,7 @@ class ConversationStreamTest {
     @Test
     void streamPassesParsedKbIdsAndPrincipalTenantToRagSpec() throws Exception {
         ArgumentCaptor<FilterSpec> specCaptor = ArgumentCaptor.forClass(FilterSpec.class);
-        doNothing().when(ragQueryUseCase).stream(any(), anyString(), any());
+        when(ragQueryUseCase.stream(any(), anyString(), any())).thenReturn(RagQueryUseCase.StreamResult.none());
 
         mockMvc.perform(get("/api/conversation/stream")
                         .header("Authorization", "Bearer " + token("t9"))
@@ -79,7 +79,7 @@ class ConversationStreamTest {
     @Test
     void streamWithoutKbIdsScopesToAllTenantKbs() throws Exception {
         ArgumentCaptor<FilterSpec> specCaptor = ArgumentCaptor.forClass(FilterSpec.class);
-        doNothing().when(ragQueryUseCase).stream(any(), anyString(), any());
+        when(ragQueryUseCase.stream(any(), anyString(), any())).thenReturn(RagQueryUseCase.StreamResult.none());
 
         mockMvc.perform(get("/api/conversation/stream")
                         .header("Authorization", "Bearer " + token("t9"))
@@ -109,7 +109,7 @@ class ConversationStreamTest {
             sink.accept(new com.ai.kb.modelgateway.domain.LlmChunk("依据制度：", false));
             sink.accept(new com.ai.kb.modelgateway.domain.LlmChunk("500 元", false));
             sink.accept(new com.ai.kb.modelgateway.domain.LlmChunk("", true));
-            return null;
+            return RagQueryUseCase.StreamResult.none();
         }).when(ragQueryUseCase).stream(any(), anyString(), any());
 
         mockMvc.perform(get("/api/conversation/stream")
