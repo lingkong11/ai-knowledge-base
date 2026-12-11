@@ -19,6 +19,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -99,5 +100,47 @@ class ConversationStreamTest {
                         .param("question", "制度？")
                         .accept(MediaType.TEXT_EVENT_STREAM))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void streamEmitsChunkEventsThroughSink() throws Exception {
+        doAnswer(invocation -> {
+            com.ai.kb.modelgateway.domain.LlmStreamSink sink = invocation.getArgument(2);
+            sink.accept(new com.ai.kb.modelgateway.domain.LlmChunk("依据制度：", false));
+            sink.accept(new com.ai.kb.modelgateway.domain.LlmChunk("500 元", false));
+            sink.accept(new com.ai.kb.modelgateway.domain.LlmChunk("", true));
+            return null;
+        }).when(ragQueryUseCase).stream(any(), anyString(), any());
+
+        mockMvc.perform(get("/api/conversation/stream")
+                        .header("Authorization", "Bearer " + token("t9"))
+                        .param("question", "差旅标准？")
+                        .param("kbIds", "kb-1")
+                        .accept(MediaType.TEXT_EVENT_STREAM))
+                .andExpect(status().isOk())
+                .andExpect(request().asyncStarted())
+                .andReturn()
+                .getAsyncResult(5000);
+    }
+
+    @Test
+    void streamFailureCompletesWithError() throws Exception {
+        org.mockito.Mockito.doThrow(new IllegalStateException("模型不可用"))
+                .when(ragQueryUseCase).stream(any(), anyString(), any());
+
+        mockMvc.perform(get("/api/conversation/stream")
+                        .header("Authorization", "Bearer " + token("t9"))
+                        .param("question", "制度？")
+                        .accept(MediaType.TEXT_EVENT_STREAM))
+                .andExpect(status().isOk())
+                .andExpect(request().asyncStarted())
+                .andReturn()
+                .getAsyncResult(5000);
+    }
+
+    @Test
+    void parseKbIdsSingleAndSpaces() {
+        assertEquals(List.of("kb-x"), ConversationController.parseKbIds("  kb-x  "));
+        assertEquals(List.of("a", "b", "c"), ConversationController.parseKbIds("a,b,c"));
     }
 }

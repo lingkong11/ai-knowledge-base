@@ -116,6 +116,60 @@ class RagQueryUseCaseTest {
         assertEquals(java.util.List.of("依据不足"), chunks);
     }
 
+    @Test
+    void streamFailureIsRecordedAndRethrown() {
+        LlmPort failing = new LlmPort() {
+            @Override
+            public LlmResponse call(LlmRequest request) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public void stream(LlmRequest request, com.ai.kb.modelgateway.domain.LlmStreamSink sink) {
+                throw new IllegalStateException("模型流失败");
+            }
+        };
+        com.ai.kb.shared.application.CallLogger logger =
+                org.mockito.Mockito.mock(com.ai.kb.shared.application.CallLogger.class);
+        RagQueryUseCase useCase = new RagQueryUseCase((spec, q) -> List.of(),
+                new PromptRenderer(), failing, null, logger);
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> useCase.stream(SPEC, "问题", chunk -> { }));
+        org.mockito.Mockito.verify(logger).record(
+                org.mockito.ArgumentMatchers.eq(com.ai.kb.shared.domain.CallNode.LLM),
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.eq(false),
+                org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void answerFailureIsRecordedAndRethrown() {
+        LlmPort failing = new LlmPort() {
+            @Override
+            public LlmResponse call(LlmRequest request) {
+                throw new IllegalStateException("模型调用失败");
+            }
+
+            @Override
+            public void stream(LlmRequest request, com.ai.kb.modelgateway.domain.LlmStreamSink sink) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        com.ai.kb.shared.application.CallLogger logger =
+                org.mockito.Mockito.mock(com.ai.kb.shared.application.CallLogger.class);
+        RagQueryUseCase useCase = new RagQueryUseCase((spec, q) -> List.of(),
+                new PromptRenderer(), failing, null, logger);
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> useCase.answer(SPEC, "问题"));
+        org.mockito.Mockito.verify(logger).record(
+                org.mockito.ArgumentMatchers.eq(com.ai.kb.shared.domain.CallNode.LLM),
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.eq(false),
+                org.mockito.ArgumentMatchers.any());
+    }
+
     @FunctionalInterface
     interface LlmCall {
         LlmResponse call(LlmRequest request);
