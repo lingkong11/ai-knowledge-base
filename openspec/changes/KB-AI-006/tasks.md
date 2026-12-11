@@ -60,6 +60,19 @@ G3 确认记录：
   - 全部阈值来自 `llm.resilience.*`，默认宽松。
 - 验证命令：`mvn -f server/pom.xml -q '-Dmaven.repo.local=E:/repo' -Dtest='ResilienceLlmPortTest,LlmPortFactoryWiringTest,GlobalExceptionHandlerTest' test`
 - DoD：红灯→绿灯证据、定向测试 EXIT=0、依赖可解析、lint staged 零 block、commit。
+- 状态：in_review；commit `869e937`。
+
+**T2 执行报告**
+
+- 改动文件：16 个（pom 加 `resilience4j-bulkhead/circuitbreaker:2.4.0`、LlmChunk usage 字段、MeteringLlmPort、ResilienceLlmPort、LlmRejectedException、ResilienceProperties、GlobalExceptionHandler、LlmPortFactory 装配、两个 provider 的流式 usage、yml/.env、4 个测试类）。
+- 命令与结果：
+  - 红灯：`mvn ... -Dtest=ResilienceLlmPortTest,MeteringLlmPortTest,GlobalExceptionHandlerTest,LlmPortFactoryWiringTest test` → EXIT=1，resilience4j 包与三个新类不存在。
+  - 绿灯：同命令 → EXIT=0。
+  - 影响面：`LlmPortFactoryTest,RetryingLlmPortTest,ChatUseCaseTest,ChatControllerTest,ConversationControllerTest` → EXIT=0。
+  - lint：`dev_loop_lint.py --staged` → clean（修正过一次 DL020 注释）。
+- 验收对照：并发上限 1 的第二调用 → `RATE_LIMITED`；失败率阈值后 CB OPEN → `CIRCUIT_OPEN`，等待后 HALF_OPEN 探测成功回到 CLOSED；429/503 映射已断言；阈值全部来自 `llm.resilience.*`。
+- 偏差：Resilience4j 2.4.0 的 `decorateSupplier` 是静态两参方法、Bulkhead builder 方法名为 `maxWaitDuration`（非 `maxWaitingDuration`），已按实际 API 实现；`LlmPortFactory` 保留单参构造器兼容既有测试，新增 `@Autowired` 三参构造器供 Spring 注入。
+- 风险：无未解决风险；429/503 的真实 HTTP 映射留到 T5 冒烟。
 
 ## T3 — Token 预算降级与可见字段
 
