@@ -16,6 +16,15 @@
 - [ ] `.env.example` 增加说明。
 - [ ] 定向测试转绿，lint staged 零 block，commit。
 
+## T2b — 修复全量红灯：多构造器绑定失败
+
+- [ ] 全量测试暴露 37 errors：`EmbeddingProperties` 两个构造器导致 `@ConfigurationProperties`
+      无法推断绑定入口，`No default constructor found`。定向测试漏检。
+- [ ] 主构造器加 `@ConstructorBinding`（`org.springframework.boot.context.properties.bind`）。
+- [ ] 新增 `EmbeddingPropertiesBindingTest`：`ApplicationContextRunner` 验证 batch-size 等属性绑定与默认值，
+      防止多构造器回归。
+- [ ] 全量转绿后 commit。
+
 ## T3 — G4 收口
 
 - [ ] 后端全量测试 + JaCoCo ≥90.1%；前端门禁；lint dupes。
