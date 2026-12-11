@@ -4,7 +4,7 @@ import { authHeaders, fetchHealth, listKnowledgeBases, ragQuery } from '../api/c
 import type { ChunkDto, DoneDto, ErrorDto, KnowledgeBaseDto } from '../api/types';
 import { buildRagStreamUrl } from '../api/kb';
 import { parseSseChunk } from '../domain/sse';
-import { createAnswerAccumulator } from '../domain/answer-accumulator';
+import { createAnswerAccumulator, degradeNotice } from '../domain/answer-accumulator';
 import { useSessionStore } from '../stores/session';
 
 const emit = defineEmits<{ toast: [message: string] }>();
@@ -67,6 +67,8 @@ async function sendOnce(q: string, id: string): Promise<void> {
                 totalTokens: result.totalTokens,
             },
             sources: result.sources,
+            degraded: result.degraded,
+            reason: result.reason ?? null,
             streaming: false,
         });
         provider.value = 'rag';
@@ -114,6 +116,8 @@ async function sendStream(q: string, id: string): Promise<void> {
                     session.updateMessage(id, {
                         provider: snap.provider,
                         usage: { promptTokens: 0, completionTokens: 0, totalTokens: snap.totalTokens },
+                        degraded: snap.degraded,
+                        reason: snap.reason,
                         streaming: false,
                     });
                     provider.value = snap.provider;
@@ -221,6 +225,9 @@ function keys(event: KeyboardEvent): void {
               <span>{{ msg.text }}</span>
               <span v-if="msg.streaming" class="typing"></span>
               <div v-if="msg.error" class="tag red" style="margin-top:8px">{{ msg.error }}</div>
+              <div v-if="degradeNotice(msg.degraded, msg.reason)" class="tag amber" style="margin-top:8px">
+                {{ degradeNotice(msg.degraded, msg.reason) }}
+              </div>
               <div v-if="msg.usage" style="margin-top:10px;font-size:11px;color:var(--txt-3)">
                 provider {{ msg.provider }} · tokens {{ msg.usage.totalTokens }}
               </div>

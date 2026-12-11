@@ -52,6 +52,19 @@ llm:
     timeout-ms: ${LLM_TIMEOUT_MS:15000}
     max-attempts: ${LLM_MAX_ATTEMPTS:3}
     backoff-ms: ${LLM_BACKOFF_MS:300}
+  # KB-AI-006: 程序化 Bulkhead + CircuitBreaker，默认宽松
+  resilience:
+    max-concurrent: ${LLM_MAX_CONCURRENT:4}
+    failure-rate-threshold: ${LLM_FAILURE_RATE_THRESHOLD:50}
+    minimum-calls: ${LLM_CIRCUIT_MIN_CALLS:5}
+    open-duration-ms: ${LLM_CIRCUIT_OPEN_MS:30000}
+    sliding-window-size: ${LLM_CIRCUIT_WINDOW:20}
+    permitted-half-open-calls: ${LLM_CIRCUIT_HALF_OPEN_CALLS:2}
+  # KB-AI-006: 轻量 token 预算（估算，不是精确 tokenizer）
+  budget:
+    max-prompt-tokens: ${LLM_MAX_PROMPT_TOKENS:6000}
+    max-total-tokens: ${LLM_MAX_TOTAL_TOKENS:12000}
+    chars-per-token: ${LLM_CHARS_PER_TOKEN:4}
 
 # ─── Embedding ───────────────────────────────────────────────
 embedding:

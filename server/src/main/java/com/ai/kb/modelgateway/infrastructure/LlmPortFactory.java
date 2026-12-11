@@ -1,11 +1,19 @@
 package com.ai.kb.modelgateway.infrastructure;
 
 import com.ai.kb.modelgateway.application.ChatUseCase;
+import com.ai.kb.modelgateway.application.MeteringLlmPort;
 import com.ai.kb.modelgateway.application.PromptSpecResolver;
+import com.ai.kb.modelgateway.application.ResilienceLlmPort;
 import com.ai.kb.modelgateway.application.RetryingLlmPort;
 import com.ai.kb.modelgateway.domain.LlmPort;
 import com.ai.kb.modelgateway.domain.PromptRenderer;
+import com.ai.kb.shared.application.TokenMeter;
 import com.ai.kb.shared.domain.ProviderKind;
+import org.springframework.beans.factory.annotation.Autowired;
+import io.github.resilience4j.bulkhead.Bulkhead;
+import io.github.resilience4j.bulkhead.BulkheadConfig;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import com.alibaba.cloud.ai.dashscope.api.DashScopeApi;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatModel;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
@@ -25,19 +33,29 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.retry.RetryTemplate;
 
+import java.time.Duration;
 import java.util.Locale;
 
 /**
  * provider 工厂：新增模型只需在此注册，业务代码不变（开闭原则）。
  */
 @Configuration
-@EnableConfigurationProperties(LlmProperties.class)
+@EnableConfigurationProperties({LlmProperties.class, ResilienceProperties.class, TokenBudgetProperties.class})
 public class LlmPortFactory {
 
     private final LlmProperties properties;
+    private final ResilienceProperties resilience;
+    private final TokenMeter meter;
 
     public LlmPortFactory(LlmProperties properties) {
+        this(properties, new ResilienceProperties(0, 0, 0, 0, 0, 0), new TokenMeter());
+    }
+
+    @Autowired
+    public LlmPortFactory(LlmProperties properties, ResilienceProperties resilience, TokenMeter meter) {
         this.properties = properties;
+        this.resilience = resilience;
+        this.meter = meter;
     }
 
     public LlmPort createBasePort() {
@@ -56,8 +74,27 @@ public class LlmPortFactory {
 
     @Bean
     public LlmPort llmPort() {
-        return new RetryingLlmPort(createBasePort(),
+        LlmPort retrying = new RetryingLlmPort(createBasePort(),
                 properties.chat().maxAttempts(), properties.chat().backoffMs());
+        LlmPort resilient = new ResilienceLlmPort(retrying, bulkhead(), circuitBreaker());
+        return new MeteringLlmPort(resilient, meter);
+    }
+
+    private Bulkhead bulkhead() {
+        return Bulkhead.of("llm", BulkheadConfig.custom()
+                .maxConcurrentCalls(resilience.maxConcurrent())
+                .maxWaitDuration(Duration.ZERO)
+                .build());
+    }
+
+    private CircuitBreaker circuitBreaker() {
+        return CircuitBreaker.of("llm", CircuitBreakerConfig.custom()
+                .failureRateThreshold(resilience.failureRateThreshold())
+                .minimumNumberOfCalls(resilience.minimumCalls())
+                .slidingWindowSize(resilience.slidingWindowSize())
+                .waitDurationInOpenState(Duration.ofMillis(resilience.openDurationMs()))
+                .permittedNumberOfCallsInHalfOpenState(resilience.permittedHalfOpenCalls())
+                .build());
     }
 
     @Bean

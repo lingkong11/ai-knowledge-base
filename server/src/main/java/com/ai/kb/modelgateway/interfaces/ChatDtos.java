@@ -26,6 +26,9 @@ public final class ChatDtos {
     public record ChunkDto(String text, boolean done) {
     }
 
-    public record DoneDto(String provider, int totalTokens) {
+    public record DoneDto(String provider, int totalTokens, boolean degraded, String reason) {
+        public DoneDto(String provider, int totalTokens) {
+            this(provider, totalTokens, false, null);
+        }
     }
 }

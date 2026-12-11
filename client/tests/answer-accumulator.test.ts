@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createAnswerAccumulator } from '../src/domain/answer-accumulator.ts';
+import { createAnswerAccumulator, degradeNotice } from '../src/domain/answer-accumulator.ts';
 
 test('chunk 逐块累积成完整答案', () => {
     const acc = createAnswerAccumulator();
@@ -58,4 +58,26 @@ test('reset 清空到初始态', () => {
     assert.equal(snap.error, '');
     assert.equal(snap.streaming, false);
     assert.equal(snap.stopped, false);
+});
+
+test('done 事件解析 degraded/reason 并可生成用户提示', () => {
+    const acc = createAnswerAccumulator();
+    acc.onDone({ provider: 'mock', totalTokens: 7, degraded: true, reason: 'TOKEN_BUDGET' });
+    const snap = acc.snapshot();
+    assert.equal(snap.degraded, true);
+    assert.equal(snap.reason, 'TOKEN_BUDGET');
+    assert.equal(degradeNotice(snap.degraded, snap.reason), '已降级：TOKEN_BUDGET');
+});
+
+test('旧 done 事件缺少降级字段按 false/null 兼容', () => {
+    const acc = createAnswerAccumulator();
+    acc.onDone({ provider: 'mock', totalTokens: 3 });
+    const snap = acc.snapshot();
+    assert.equal(snap.degraded, false);
+    assert.equal(snap.reason, null);
+    assert.equal(degradeNotice(snap.degraded, snap.reason), null);
+});
+
+test('degraded=true 但 reason 缺失时仍显示未知原因', () => {
+    assert.equal(degradeNotice(true, null), '已降级：未知原因');
 });

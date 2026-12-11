@@ -49,7 +49,8 @@ public class MockLlmAdapter implements LlmPort {
             delay();
             sink.accept(new LlmChunk(part, false));
         }
-        sink.accept(LlmChunk.end());
+        int prompt = request.user() == null ? 0 : request.user().length();
+        sink.accept(LlmChunk.end(TokenUsage.of(prompt, text.length())));
     }
 
     private String nextAnswer() {

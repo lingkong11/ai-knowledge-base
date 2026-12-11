@@ -24,6 +24,8 @@ export interface ChunkDto {
 export interface DoneDto {
     provider: string;
     totalTokens: number;
+    degraded?: boolean;
+    reason?: string | null;
 }
 
 export interface SearchRequest {
@@ -170,4 +172,6 @@ export interface RagAnswerDto {
     promptTokens: number;
     completionTokens: number;
     totalTokens: number;
+    degraded?: boolean;
+    reason?: string | null;
 }

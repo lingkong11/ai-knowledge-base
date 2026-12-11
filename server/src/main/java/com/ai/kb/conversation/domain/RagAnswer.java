@@ -7,7 +7,13 @@ import java.util.List;
  * 也让「无依据」与「有依据」在 API 上以空数组明确区分。
  */
 public record RagAnswer(String answer, List<SourceRef> sources,
-                        int promptTokens, int completionTokens, int totalTokens) {
+                        int promptTokens, int completionTokens, int totalTokens,
+                        boolean degraded, String reason) {
+
+    public RagAnswer(String answer, List<SourceRef> sources,
+                     int promptTokens, int completionTokens, int totalTokens) {
+        this(answer, sources, promptTokens, completionTokens, totalTokens, false, null);
+    }
 
     public RagAnswer {
         sources = sources == null ? List.of() : List.copyOf(sources);
