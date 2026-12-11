@@ -21,4 +21,9 @@ public class ObservabilityConfig {
     public CallLogger callLogger(CallLogStore store) {
         return new CallLogger(store);
     }
+
+    @Bean
+    public ApiLogAspect apiLogAspect(CallLogger callLogger) {
+        return new ApiLogAspect(callLogger);
+    }
 }
