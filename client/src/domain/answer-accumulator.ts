@@ -8,6 +8,8 @@ export interface AnswerSnapshot {
     error: string;
     streaming: boolean;
     stopped: boolean;
+    degraded: boolean;
+    reason: string | null;
 }
 
 export interface AnswerAccumulator {
@@ -26,7 +28,14 @@ const INITIAL: AnswerSnapshot = {
     error: '',
     streaming: false,
     stopped: false,
+    degraded: false,
+    reason: null,
 };
+
+/** 降级提示统一在这里生成，避免模板散落原因码拼接；reason 缺失时仍保证用户可见。 */
+export function degradeNotice(degraded: boolean | undefined, reason: string | null | undefined): string | null {
+    return degraded ? `已降级：${reason || '未知原因'}` : null;
+}
 
 export function createAnswerAccumulator(): AnswerAccumulator {
     let state: AnswerSnapshot = { ...INITIAL };
@@ -45,6 +54,8 @@ export function createAnswerAccumulator(): AnswerAccumulator {
                 provider: done.provider,
                 totalTokens: done.totalTokens,
                 streaming: false,
+                degraded: done.degraded ?? false,
+                reason: done.reason ?? null,
             };
         },
         onError(message: string): void {

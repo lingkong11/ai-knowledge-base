@@ -11,6 +11,8 @@ export interface ChatMessage {
     provider?: string;
     error?: string;
     streaming?: boolean;
+    degraded?: boolean;
+    reason?: string | null;
 }
 
 function newId(): string {
