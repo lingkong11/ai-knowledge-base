@@ -31,4 +31,6 @@ public final class BusinessConstants {
     public static final String ERR_KB_DESC_TOO_LONG = "知识库描述不能超过 500 字符";
     public static final String ERR_KB_CHUNK_INVALID = "chunkSize 必须 200-4000 且 chunkOverlap 小于 chunkSize";
     public static final String ERR_KB_NOT_FOUND = "知识库不存在";
+    public static final String ERR_FILE_INVALID = "文件为空、类型不支持或超过 100MB";
+    public static final String ERR_FILE_STORAGE = "文件存储失败";
 }

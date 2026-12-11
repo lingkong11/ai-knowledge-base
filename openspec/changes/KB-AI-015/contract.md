@@ -63,7 +63,7 @@ interface TenantStore { void save(String tenantId); }
 
 - `kb_tenant`：注册时插入新租户行（`prompt_spec_code` 默认 `KB_ASSISTANT`）。
 - `kb_user`：注册时插入，role=`ADMIN`，status=`ACTIVE`，password_hash 由 BCrypt 生成。
-- `knowledge_base` / `document` / `document_chunk`：沿用 `docs/docker/init.sql:14-49` 现有表，不新增列。
+- `knowledge_base` / `document` / `document_chunk`：沿用 `docs/docker/init.sql:14-49` 现有表；T3 给 `document` 增 `chunk_count INT NOT NULL DEFAULT 0`，供列表直接展示切片数，避免计数时扫描 `document_chunk`。
 - `document.object_key` 存本地相对路径；上传根目录由 `KNOWLEDGE_UPLOAD_DIR` 配置，默认 `./uploads`，加入 `.gitignore`。
 
 ## 6. 前端契约

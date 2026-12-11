@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS document (
     object_key TEXT,
     status TEXT NOT NULL DEFAULT 'PENDING',
     error TEXT NOT NULL DEFAULT '',
+    chunk_count INT NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
