@@ -141,13 +141,27 @@ G3 确认记录：
 - 目标：完成 SHALL-8 的"用户可见"，并把 K11 从"规划中"更新为"已落地"。
 - 范围文件：
   - `client/src/api/types.ts`（`RagAnswerDto` / `DoneDto` 增可选 `degraded?` / `reason?`）
+  - `client/src/domain/answer-accumulator.ts`、`client/src/stores/session.ts`（流结束字段解析与消息态承载）
   - `client/src/views/ChatView.vue`（done 分支显示轻量提示）
-  - `client/tests/*.test.ts`（新增字段解析与兼容性测试）
+  - `client/tests/answer-accumulator.test.ts`（新增字段解析与兼容性测试）
   - `guide/week2-agent/K11-工程化映射.md`（状态、代码落点、证据引用）
 - 第一证据（红灯）：前端测试断言 `degraded` 字段解析，当前类型/逻辑不存在。
 - 验收：`degraded=true` 显示"已降级：<reason>"；字段缺省不报错；32+ 前端测试全绿。
 - 验证命令：`cd client && npm test && ./node_modules/.bin/vue-tsc --noEmit && npm run build`
 - DoD：红灯→绿灯证据、前端门禁 EXIT=0、lint staged 零 block、commit。
+- 状态：in_review；commit `f19f56a`。
+
+**T4 执行报告**
+
+- 改动文件：6 个（types.ts、answer-accumulator.ts、session.ts、ChatView.vue、answer-accumulator.test.ts、K11 文档），共 68 行新增、15 行删除。
+- 命令与结果：
+  - 红灯：`node --experimental-strip-types --test tests/answer-accumulator.test.ts` → EXIT=1，`does not provide an export named 'degradeNotice'`。
+  - 绿灯：`npm test` → EXIT=0，37 tests / 37 pass / 0 fail（原 34 + 新增 3）。
+  - 门禁：`vue-tsc --noEmit` + `vite build` → EXIT=0；构建产物 `dist/assets/index-B3qqTwCc.js` 138.16 kB（gzip 52.93 kB）。
+  - lint：`dev_loop_lint.py --staged` → clean。
+- 验收对照：done 事件 `degraded/reason` 解析、`degradeNotice()` 生成“已降级：TOKEN_BUDGET”、旧 done 缺字段按 false/null 兼容、reason 缺失显示“未知原因”均有断言；ChatView 对流式与非流式消息均写入字段并展示 `tag amber` 提示；K11 从“规划中”改为“已落地”并列出代码落点与证据引用。
+- 偏差：为让提示可测，范围补入 `answer-accumulator.ts` 与 `session.ts`，并在前者导出纯函数 `degradeNotice()`；不改变接口契约。
+- 风险：无未解决风险；浏览器实机提示与 HTTP 字段贯通留到 T5 冒烟。
 
 ## T5 — G4 收口与证据
 
