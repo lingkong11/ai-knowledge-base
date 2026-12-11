@@ -173,9 +173,9 @@ G3 确认记录：
   - 契约逐字段对齐 `contract.md`；记录 tree、命令、退出码、复用记录。
 - 验证命令：`mvn -f server/pom.xml -q '-Dmaven.repo.local=E:/repo' test` + 前端三件套 + `dev_loop_lint.py --dupes` + curl 冒烟。
 - DoD：evidence.md 齐全，G4 通过；合并需用户单独确认。
-- 状态：in_progress（BLOCKED）；`evidence.md` 已写入，G4 未通过，G4.5 未执行。
+- 状态：done；G4 PASS，G4.5 已获用户授权并执行本地 `--no-ff` 合并。
 
-**T5 阶段报告（阻塞）**
+**T5 阶段报告（阻塞，已被后续补跑取代）**
 
 - 已完成：后端全量 `307 tests / 0 failures / 0 errors / 0 skipped`；Server 行覆盖 `2142/2354 = 90.99%`；前端 37 tests + `vue-tsc --noEmit` + `vite build` EXIT=0（复用 T4 未变树）；`dev_loop_lint.py --dupes` → `lint: clean`；R1 已清除。
 - 阻塞：真实 HTTP 冒烟缺数据库访问凭据。本机 5432 空密码与 `postgres` 密码均认证失败；Docker 守护进程未运行；临时 trust 集群被 Windows 管理员启动策略拒绝。
@@ -183,6 +183,19 @@ G3 确认记录：
 - 产物：`openspec/changes/KB-AI-006/evidence.md`（含树、环境、命令、退出码、契约对齐、阻塞证据与后续条件）。
 - 风险：429/503、`degraded/reason`、token 落库均只有单测证据，缺端到端响应证据；不据此判定 G4 通过。
 - 下一步：用户提供 PostgreSQL 密码或授权临时信任回环连接 → 补跑 curl 冒烟 → 更新 evidence.md → 再请求 G4.5 合并确认。
+
+**T5 补跑报告（H2 真实 HTTP，2026-12-11）**
+
+- 触发：用户明确指令「继续执行，并合并回 dev」，覆盖先前「跳过 HTTP 冒烟」决策。
+- 方案：PG/Docker 路径仍不可行，改用仓库外 H2 2.3.232 `MODE=PostgreSQL` 内存库 + 最小 schema（`F:/WorkBuddy/kb-ai-006-smoke/h2-schema.sql`，不随 change 提交），`java -cp` 启动应用，curl 打真实 HTTP。
+- 已实证：
+  - token 落库：`POST /api/chat` 带 `X-Trace-Id` → `GET /api/logs/tokens?traceId=` 返回 1 条 `totalTokens=50, degraded=false`。
+  - 幂等：同 traceId 重复 3 次，查询仍 `count=1`。
+  - 429：`LLM_MAX_CONCURRENT=1` + 20 并发 → `17×200 + 3×429`，429 体 `{"error":"RATE_LIMITED"}`，被拒 traceId 查库为空。
+  - 503：不可达 provider + 低阈值 → 前 2 次 500、第 3 次起 `503 {"error":"CIRCUIT_OPEN"}`。
+- 未覆盖：`degraded/reason` 端到端响应受 H2 不支持 pgvector 限制，由 `DoneDtoContractTest`/`ConversationStreamTest`/`RagBudgetTest`/前端测试覆盖。
+- 产物：`evidence.md` 第 3/5/6/7 节已更新；G4 判定 PASS；冒烟进程已停止、8080 已释放。
+- 风险：无未解决门禁风险。
 
 ## 红账本
 
