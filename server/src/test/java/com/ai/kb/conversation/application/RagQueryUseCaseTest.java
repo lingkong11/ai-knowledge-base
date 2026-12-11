@@ -64,6 +64,58 @@ class RagQueryUseCaseTest {
         assertTrue(captured.get() != null, "空检索仍应调用模型");
     }
 
+    @Test
+    void streamsChunksWithRetrievedContext() {
+        List<RetrievedChunk> hits = List.of(
+                new RetrievedChunk("c1", "d1", "差旅标准 500 元", 0.91, "vector"));
+        AtomicReference<LlmRequest> captured = new AtomicReference<>();
+        java.util.List<String> chunks = new java.util.ArrayList<>();
+        LlmPort streamLlm = new LlmPort() {
+            @Override
+            public LlmResponse call(LlmRequest request) {
+                throw new UnsupportedOperationException("流式用例不应走 call");
+            }
+
+            @Override
+            public void stream(LlmRequest request, com.ai.kb.modelgateway.domain.LlmStreamSink sink) {
+                captured.set(request);
+                sink.accept(new com.ai.kb.modelgateway.domain.LlmChunk("依据制度：", false));
+                sink.accept(new com.ai.kb.modelgateway.domain.LlmChunk("500 元", false));
+                sink.accept(new com.ai.kb.modelgateway.domain.LlmChunk("", true));
+            }
+        };
+
+        new RagQueryUseCase((spec, q) -> hits, new PromptRenderer(), streamLlm)
+                .stream(SPEC, "差旅标准？",
+                        chunk -> { if (!chunk.done()) chunks.add(chunk.text()); });
+
+        assertEquals(java.util.List.of("依据制度：", "500 元"), chunks);
+        assertTrue(captured.get().user().contains("差旅标准 500 元"), "流式 prompt 应含检索 context");
+        assertTrue(captured.get().user().contains("差旅标准？"), "流式 prompt 应含问题");
+    }
+
+    @Test
+    void streamWithEmptyHitsStillEmitsChunks() {
+        java.util.List<String> chunks = new java.util.ArrayList<>();
+        LlmPort streamLlm = new LlmPort() {
+            @Override
+            public LlmResponse call(LlmRequest request) {
+                throw new UnsupportedOperationException("流式用例不应走 call");
+            }
+
+            @Override
+            public void stream(LlmRequest request, com.ai.kb.modelgateway.domain.LlmStreamSink sink) {
+                sink.accept(new com.ai.kb.modelgateway.domain.LlmChunk("依据不足", false));
+                sink.accept(new com.ai.kb.modelgateway.domain.LlmChunk("", true));
+            }
+        };
+
+        new RagQueryUseCase((spec, q) -> java.util.List.of(), new PromptRenderer(), streamLlm)
+                .stream(SPEC, "未知？", chunk -> { if (!chunk.done()) chunks.add(chunk.text()); });
+
+        assertEquals(java.util.List.of("依据不足"), chunks);
+    }
+
     @FunctionalInterface
     interface LlmCall {
         LlmResponse call(LlmRequest request);
