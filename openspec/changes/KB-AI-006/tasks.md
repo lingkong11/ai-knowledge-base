@@ -94,7 +94,7 @@ G3 确认记录：
   - 旧客户端缺少 `degraded/reason` 时解析正常。
 - 验证命令：`mvn -f server/pom.xml -q '-Dmaven.repo.local=E:/repo' -Dtest='TokenBudgetGuardTest,ContextTruncatorTest,RagQueryUseCaseTest,DoneDtoContractTest' test`
 - DoD：红灯→绿灯证据、定向测试 EXIT=0、lint staged 零 block、commit。
-- 状态：T3a / T3b 分别执行；原 T3 卡作为父卡跟踪。
+- 状态：T3a / T3b 均为 in_review；commit T3a `489366b`、T3b `57c059e`。原 T3 卡作为父卡跟踪。
 
 ### T3a — 预算守卫与上下文截断
 
@@ -103,6 +103,18 @@ G3 确认记录：
 - 第一证据（红灯）：`TokenBudgetGuardTest` 引用不存在的 `TokenBudgetGuard` / `peek`，测试编译失败。
 - 验证命令：`mvn -f server/pom.xml -q '-Dmaven.repo.local=E:/repo' -Dtest='TokenBudgetGuardTest,ContextTruncatorTest,TokenMeterTest' test`
 - DoD：定向测试 EXIT=0、lint staged 零 block、commit。
+- 状态：in_review；commit `489366b`。
+
+**T3a 执行报告**
+
+- 改动文件：10 个（TokenBudgetProperties / TokenBudgetGuard / ContextTruncator / TokenMeter.peek、application.yml / .env.example、3 个测试类、tasks.md 拆分记录），共 236 行新增、1 行删除。
+- 命令与结果：
+  - 红灯：`mvn ... -Dtest=TokenBudgetGuardTest,ContextTruncatorTest,TokenMeterTest test` → EXIT=1，`TokenBudgetGuard` / `peek` 不存在。
+  - 绿灯：同命令 → EXIT=0。
+  - lint：`dev_loop_lint.py --staged` → 首次 1 block（TokenBudgetProperties 注释仅复述配置），改写为“保守估算、避免 provider 专有 tokenizer 耦合”后复跑 clean。
+- 验收对照：prompt 估算与累计预算判断由 `TokenBudgetGuardTest` 覆盖；尾部低分 context 截断与 system/question 保留由 `ContextTruncatorTest` 覆盖；`TokenMeter.peek()` 可读不消费由 `TokenMeterTest` 覆盖。
+- 偏差：T3 按 >400 行止损规则拆为 T3a/T3b，范围与验收不变。
+- 风险：无未解决风险；真实 HTTP 预算冒烟留到 T5。
 
 ### T3b — RAG 预算编排与可见字段
 
@@ -111,6 +123,18 @@ G3 确认记录：
 - 第一证据（红灯）：`RagBudgetTest` 断言 `degraded/reason` 与 `StreamResult`，当前 DTO/用例不存在。
 - 验证命令：`mvn -f server/pom.xml -q '-Dmaven.repo.local=E:/repo' -Dtest='RagBudgetTest,DoneDtoContractTest,RagQueryUseCaseTest,ConversationControllerTest' test`
 - DoD：定向 + 影响面 EXIT=0、lint staged 零 block、commit。
+- 状态：in_review；commit `57c059e`。
+
+**T3b 执行报告**
+
+- 改动文件：8 个（RagQueryUseCase / RagAnswer / ConversationConfig / ConversationController / LlmPortFactory / ChatDtos、RagBudgetTest / DoneDtoContractTest），共 232 行新增、16 行删除。
+- 命令与结果：
+  - 红灯：`mvn ... -Dtest=RagBudgetTest,DoneDtoContractTest test` → EXIT=1，`degraded/reason`、`StreamResult` 与 `DoneDto` 新字段不存在。
+  - 绿灯 + 影响面：`mvn ... -Dtest=RagBudgetTest,DoneDtoContractTest,RagQueryUseCaseTest,ConversationControllerTest test` → EXIT=0。
+  - lint：`dev_loop_lint.py --staged` → clean。
+- 验收对照：超 prompt 预算截断并返回 `CONTEXT_TRUNCATED`、累计超总预算跳过模型并返回 `TOKEN_BUDGET`，均由 `RagBudgetTest` 断言；`DoneDto` 新字段兼容旧两参构造器由 `DoneDtoContractTest` 断言；Agent 既有 `BudgetGuard` 未改；旧客户端 JSON 缺字段按 false/null 兼容。
+- 偏差：SSE `done` 事件由 `ConversationController` 从 `StreamResult` 填充，未改 `ChatController`；`ChatDtos.DoneDto` 保留两参构造器兼容旧调用。
+- 风险：日志中出现 H2 缺 `api_call_log` 表 warn，属测试库未建业务表的既有现象，调用日志器吞掉异常，不影响断言；真实 HTTP 字段贯通留到 T5。
 
 ## T4 — 前端降级提示与 K11 文档
 
