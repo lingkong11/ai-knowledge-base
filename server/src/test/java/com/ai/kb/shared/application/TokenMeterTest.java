@@ -53,6 +53,16 @@ class TokenMeterTest {
     }
 
     @Test
+    void peekDoesNotConsumeAccumulatedUsage() {
+        TokenMeter meter = new TokenMeter();
+        meter.register("trace-1", "t1", "admin");
+        meter.add("trace-1", TokenCounts.of(2, 3));
+
+        assertEquals(5, meter.peek("trace-1").counts().totalTokens());
+        assertEquals(5, meter.drain("trace-1").counts().totalTokens());
+    }
+
+    @Test
     void ignoresBlanksAndZeroUsage() {
         TokenMeter meter = new TokenMeter();
         meter.add(null, TokenCounts.of(5, 5));

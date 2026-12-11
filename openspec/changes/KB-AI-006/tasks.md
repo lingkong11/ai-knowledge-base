@@ -74,8 +74,9 @@ G3 确认记录：
 - 偏差：Resilience4j 2.4.0 的 `decorateSupplier` 是静态两参方法、Bulkhead builder 方法名为 `maxWaitDuration`（非 `maxWaitingDuration`），已按实际 API 实现；`LlmPortFactory` 保留单参构造器兼容既有测试，新增 `@Autowired` 三参构造器供 Spring 注入。
 - 风险：无未解决风险；429/503 的真实 HTTP 映射留到 T5 冒烟。
 
-## T3 — Token 预算降级与可见字段
+## T3 — Token 预算降级与可见字段（拆为 T3a / T3b）
 
+- 拆分记录：G3 冻结后实际 diff 为 464 行，触发“单卡 > 400 行”止损规则；不改变范围与验收，仅拆为 T3a（预算守卫 / 上下文截断 / 计量 peek）与 T3b（RAG 编排 / 可见字段 / SSE done），分别提交与报告。
 - 目标：实现 SHALL-6/7/8。prompt 估算与 context 截断、超预算可见降级、服务端响应字段贯通。
 - 范围文件：
   - `server/src/main/java/com/ai/kb/modelgateway/application/TokenBudgetGuard.java`
@@ -93,6 +94,23 @@ G3 确认记录：
   - 旧客户端缺少 `degraded/reason` 时解析正常。
 - 验证命令：`mvn -f server/pom.xml -q '-Dmaven.repo.local=E:/repo' -Dtest='TokenBudgetGuardTest,ContextTruncatorTest,RagQueryUseCaseTest,DoneDtoContractTest' test`
 - DoD：红灯→绿灯证据、定向测试 EXIT=0、lint staged 零 block、commit。
+- 状态：T3a / T3b 分别执行；原 T3 卡作为父卡跟踪。
+
+### T3a — 预算守卫与上下文截断
+
+- 目标：实现 prompt 估算、尾部低分 context 截断、累计 token 预算判断与 `TokenMeter.peek()`。
+- 范围文件：`TokenBudgetProperties.java`、`TokenBudgetGuard.java`、`ContextTruncator.java`、`TokenMeter.java`、`application.yml`、`.env.example`、`TokenBudgetGuardTest.java`、`ContextTruncatorTest.java`、`TokenMeterTest.java`。
+- 第一证据（红灯）：`TokenBudgetGuardTest` 引用不存在的 `TokenBudgetGuard` / `peek`，测试编译失败。
+- 验证命令：`mvn -f server/pom.xml -q '-Dmaven.repo.local=E:/repo' -Dtest='TokenBudgetGuardTest,ContextTruncatorTest,TokenMeterTest' test`
+- DoD：定向测试 EXIT=0、lint staged 零 block、commit。
+
+### T3b — RAG 预算编排与可见字段
+
+- 目标：把预算结果贯通到 `RagAnswer`、`ChatDtos.DoneDto` 与 SSE `done`，并在超总预算时跳过模型。
+- 范围文件：`RagQueryUseCase.java`、`RagAnswer.java`、`ConversationConfig.java`、`ConversationController.java`、`LlmPortFactory.java`、`ChatDtos.java`、`RagBudgetTest.java`、`DoneDtoContractTest.java`。
+- 第一证据（红灯）：`RagBudgetTest` 断言 `degraded/reason` 与 `StreamResult`，当前 DTO/用例不存在。
+- 验证命令：`mvn -f server/pom.xml -q '-Dmaven.repo.local=E:/repo' -Dtest='RagBudgetTest,DoneDtoContractTest,RagQueryUseCaseTest,ConversationControllerTest' test`
+- DoD：定向 + 影响面 EXIT=0、lint staged 零 block、commit。
 
 ## T4 — 前端降级提示与 K11 文档
 

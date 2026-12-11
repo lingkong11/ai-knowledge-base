@@ -38,6 +38,14 @@ public final class TokenMeter {
         entry.reason = reason;
     }
 
+    public Snapshot peek(String traceId) {
+        if (traceId == null || traceId.isBlank()) {
+            return Snapshot.empty();
+        }
+        Entry entry = entries.get(traceId);
+        return entry == null ? Snapshot.empty() : entry.snapshot();
+    }
+
     public Snapshot drain(String traceId) {
         if (traceId == null || traceId.isBlank()) {
             return Snapshot.empty();
