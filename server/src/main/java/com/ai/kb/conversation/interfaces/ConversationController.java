@@ -79,9 +79,12 @@ public class ConversationController {
         AtomicInteger streamedChars = new AtomicInteger();
         taskExecutor.execute(() -> {
             try {
-                rag.stream(spec, question, new RagStreamSink(emitter, streamedChars));
+                RagQueryUseCase.StreamResult streamResult =
+                        rag.stream(spec, question, new RagStreamSink(emitter, streamedChars));
+                String reason = streamResult.reason() == null ? null : streamResult.reason().name();
                 emitter.send(SseEmitter.event().name("done")
-                        .data(new ChatDtos.DoneDto(llmProperties.provider(), streamedChars.get())));
+                        .data(new ChatDtos.DoneDto(llmProperties.provider(), streamedChars.get(),
+                                streamResult.degraded(), reason)));
                 emitter.complete();
             } catch (RuntimeException | IOException exception) {
                 try {

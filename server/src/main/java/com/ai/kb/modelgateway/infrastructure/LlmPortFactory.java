@@ -40,7 +40,7 @@ import java.util.Locale;
  * provider 工厂：新增模型只需在此注册，业务代码不变（开闭原则）。
  */
 @Configuration
-@EnableConfigurationProperties({LlmProperties.class, ResilienceProperties.class})
+@EnableConfigurationProperties({LlmProperties.class, ResilienceProperties.class, TokenBudgetProperties.class})
 public class LlmPortFactory {
 
     private final LlmProperties properties;
