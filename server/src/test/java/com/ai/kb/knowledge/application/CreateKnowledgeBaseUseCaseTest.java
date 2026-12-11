@@ -51,6 +51,14 @@ class CreateKnowledgeBaseUseCaseTest {
     }
 
     @Test
+    void rejectsTooLongDescription() {
+        String longDesc = "x".repeat(501);
+        assertThrows(IllegalArgumentException.class,
+                () -> useCase.create("t1", "KB", longDesc));
+        assertTrue(saved.isEmpty());
+    }
+
+    @Test
     void rejectsInvalidChunkConfig() {
         assertThrows(IllegalArgumentException.class, () -> useCase.create("t1", "KB", "", 100, 80));
         assertThrows(IllegalArgumentException.class, () -> useCase.create("t1", "KB", "", 800, 800));

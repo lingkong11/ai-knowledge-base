@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PasswordVerifierEncodeTest {
@@ -18,5 +19,11 @@ class PasswordVerifierEncodeTest {
         assertNotEquals("Admin@123", hash);
         assertTrue(verifier.matches("Admin@123", hash));
         assertFalse(verifier.matches("wrong", hash));
+    }
+
+    @Test
+    void blankInputsRejected() {
+        assertFalse(verifier.matches("Admin@123", null));
+        assertThrows(IllegalArgumentException.class, () -> verifier.encode("  "));
     }
 }

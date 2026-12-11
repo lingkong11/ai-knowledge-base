@@ -64,6 +64,23 @@ class AuthControllerRegisterTest {
     }
 
     @Test
+    void loginWithUnknownUserStillReturnsUnauthorized() throws Exception {
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"ghost\",\"password\":\"Admin@123\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").isNotEmpty());
+    }
+
+    @Test
+    void registerWithMissingUsernameReturnsBadRequest() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"Admin@123\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void invalidInputReturnsBadRequest() throws Exception {
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
