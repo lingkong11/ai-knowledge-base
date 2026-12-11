@@ -45,8 +45,24 @@ public class ApiLogAspect {
         this.requestInfoProvider = requestInfoProvider;
     }
 
+    /**
+     * 异常由 Controller 的 @ExceptionHandler 处理后，Spring MVC 会再次进入该类的方法；
+     * 若不过滤，同一次请求会记 ERROR + OK 两条。故跳过异常处理器方法。
+     */
+    static boolean shouldLog(ProceedingJoinPoint joinPoint) {
+        if (!(joinPoint.getSignature() instanceof org.aspectj.lang.reflect.MethodSignature signature)) {
+            return true;
+        }
+        java.lang.reflect.Method method = signature.getMethod();
+        return method == null || method.getAnnotation(
+                org.springframework.web.bind.annotation.ExceptionHandler.class) == null;
+    }
+
     @Around("@within(org.springframework.web.bind.annotation.RestController)")
     public Object around(ProceedingJoinPoint joinPoint) throws Throwable {
+        if (!shouldLog(joinPoint)) {
+            return joinPoint.proceed();
+        }
         long start = System.currentTimeMillis();
         RequestInfo info = safeRequestInfo();
         String traceId = MDC.get(BusinessConstants.MDC_TRACE_ID);

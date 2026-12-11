@@ -105,6 +105,33 @@ class ApiLogAspectTest {
     }
 
     @Test
+    void skipsExceptionHandlerToAvoidDuplicateLog() throws Exception {
+        ProceedingJoinPoint handlerJp = joinPointFor(DummyController.class.getMethod("handleError"));
+        ProceedingJoinPoint endpointJp = joinPointFor(DummyController.class.getMethod("normalEndpoint"));
+
+        // 异常处理器被切面二次进入时不能再记一条 OK，否则一次请求出现 ERROR+OK 两条
+        org.junit.jupiter.api.Assertions.assertFalse(ApiLogAspect.shouldLog(handlerJp));
+        org.junit.jupiter.api.Assertions.assertTrue(ApiLogAspect.shouldLog(endpointJp));
+    }
+
+    private static ProceedingJoinPoint joinPointFor(java.lang.reflect.Method method) {
+        org.aspectj.lang.reflect.MethodSignature sig = mock(org.aspectj.lang.reflect.MethodSignature.class);
+        when(sig.getMethod()).thenReturn(method);
+        ProceedingJoinPoint jp = mock(ProceedingJoinPoint.class);
+        when(jp.getSignature()).thenReturn(sig);
+        return jp;
+    }
+
+    static class DummyController {
+        @org.springframework.web.bind.annotation.ExceptionHandler(RuntimeException.class)
+        public void handleError() {
+        }
+
+        public void normalEndpoint() {
+        }
+    }
+
+    @Test
     void doesNotLeakSensitiveArguments() throws Throwable {
         CallLogger logger = mock(CallLogger.class);
         ApiLogAspect aspect = new ApiLogAspect(logger, () -> null);
