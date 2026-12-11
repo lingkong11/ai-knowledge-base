@@ -11,6 +11,12 @@ spring:
     driver-class-name: org.postgresql.Driver
     hikari:
       connection-init-sql: SET client_encoding = 'UTF8'
+  # KB-FIX-002: 启动时执行幂等建表，避免本机直连 PG 时业务表缺失
+  sql:
+    init:
+      mode: ${SQL_INIT_MODE:always}
+      schema-locations: classpath:schema.sql
+      continue-on-error: false
   jpa:
     hibernate:
       ddl-auto: update
