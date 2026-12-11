@@ -25,7 +25,7 @@ import java.util.Map;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
-    private static final List<String> PUBLIC_PATHS = List.of("/api/health", "/api/auth/login");
+    private static final List<String> PUBLIC_PATHS = List.of("/api/health", "/api/auth/login", "/api/auth/register");
 
     private final TokenIssuer tokenIssuer;
     private final boolean authEnabled;

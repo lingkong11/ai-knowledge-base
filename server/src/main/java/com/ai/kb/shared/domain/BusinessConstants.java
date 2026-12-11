@@ -24,4 +24,7 @@ public final class BusinessConstants {
 
     public static final String ERR_NOT_AUTHENTICATED = "未认证";
     public static final String ERR_UNKNOWN_APPROVAL_ACTION = "未知审批动作: ";
+    public static final String ERR_USERNAME_EXISTS = "用户名已存在";
+    public static final String ERR_INVALID_USERNAME = "用户名必须为 3-32 位字母、数字或下划线";
+    public static final String ERR_WEAK_PASSWORD = "口令至少 8 位";
 }
