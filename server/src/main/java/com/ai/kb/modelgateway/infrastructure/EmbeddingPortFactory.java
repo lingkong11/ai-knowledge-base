@@ -53,6 +53,6 @@ public class EmbeddingPortFactory {
         DashScopeEmbeddingOptions options = DashScopeEmbedAdapter.options(properties.model(), properties.dim());
         DashScopeEmbeddingModel model = new DashScopeEmbeddingModel(api, MetadataMode.NONE, options,
                 new RetryTemplate(), ObservationRegistry.NOOP);
-        return new DashScopeEmbedAdapter(model, properties.dim());
+        return new DashScopeEmbedAdapter(model, properties.dim(), properties.batchSize());
     }
 }

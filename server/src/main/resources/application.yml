@@ -61,6 +61,8 @@ embedding:
     key: ${EMBEDDING_API_KEY:}
   model: ${EMBEDDING_MODEL:qwen3.7-text-embedding-flash}
   dim: ${EMBEDDING_DIM:1024}
+  # KB-FIX-003: DashScope 单次 input 上限 25 条，分批调用
+  batch-size: ${EMBEDDING_BATCH_SIZE:25}
 
 # ─── 文档上传与入库 ──────────────────────────────────────────
 knowledge:
