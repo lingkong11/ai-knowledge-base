@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, nextTick } from 'vue';
-import { buildStreamUrl, chatOnce, fetchHealth } from '../api/client';
-import type { ChunkDto, DoneDto, ErrorDto, HitDto } from '../api/types';
+import { ref, nextTick, onMounted } from 'vue';
+import { fetchHealth, listKnowledgeBases, ragQuery } from '../api/client';
+import type { ChunkDto, DoneDto, ErrorDto, KnowledgeBaseDto } from '../api/types';
+import { buildRagStreamUrl } from '../api/kb';
 import { parseSseChunk } from '../domain/sse';
 import { createAnswerAccumulator } from '../domain/answer-accumulator';
 import { useSessionStore } from '../stores/session';
@@ -14,11 +15,35 @@ const useStream = ref(true);
 const provider = ref('检测中…');
 const msgsBox = ref<HTMLElement | null>(null);
 
-// 演示来源：后端 chat 契约不含来源字段，真实来源需扩展 chat 响应（范围外）。
-const demoSources: HitDto[] = [
-    { chunkId: 'demo-1', docId: '2026-Q4 产品路线图.pdf', content: '第 3 页里程碑', score: 0.92, source: 'vector' },
-    { chunkId: 'demo-2', docId: '需求优先级排期表.xlsx', content: 'Sheet2 优先级', score: 0.87, source: 'bm25' },
-];
+// KB-AI-017: 真实知识库多选范围。selectedKbIds 为空 = “全部”（不传 kbIds）。
+const knowledgeBases = ref<KnowledgeBaseDto[]>([]);
+const selectedKbIds = ref<string[]>([]);
+const allKbs = ref(true);
+
+onMounted(() => {
+    listKnowledgeBases()
+        .then(res => { knowledgeBases.value = res.items; })
+        .catch(() => { emit('toast', '知识库列表加载失败，范围为全部'); });
+});
+
+function toggleKb(id: string): void {
+    allKbs.value = false;
+    const idx = selectedKbIds.value.indexOf(id);
+    if (idx >= 0) selectedKbIds.value = selectedKbIds.value.filter(x => x !== id);
+    else selectedKbIds.value = [...selectedKbIds.value, id];
+    // 无勾选等同“全部”
+    if (selectedKbIds.value.length === 0) allKbs.value = true;
+}
+
+function selectAll(): void {
+    allKbs.value = true;
+    selectedKbIds.value = [];
+}
+
+/** 本次问答实际生效的 kbIds（空 = 全部）。 */
+function scopeKbIds(): string[] {
+    return allKbs.value ? [] : [...selectedKbIds.value];
+}
 
 fetchHealth()
     .then(h => { provider.value = h.status === 'UP' ? '后端已就绪' : '后端异常'; })
@@ -31,15 +56,20 @@ async function scrollDown(): Promise<void> {
 
 async function sendOnce(q: string, id: string): Promise<void> {
     try {
-        const reply = await chatOnce(q);
+        // KB-AI-017: 非流式也走 RAG query，带范围与真实来源。
+        const result = await ragQuery(q, scopeKbIds());
         session.updateMessage(id, {
-            text: reply.answer,
-            provider: reply.provider,
-            usage: reply.usage,
-            sources: demoSources,
+            text: result.answer,
+            provider: 'rag',
+            usage: {
+                promptTokens: result.promptTokens,
+                completionTokens: result.completionTokens,
+                totalTokens: result.totalTokens,
+            },
+            sources: result.sources,
             streaming: false,
         });
-        provider.value = reply.provider;
+        provider.value = 'rag';
     } catch (err) {
         session.updateMessage(id, { error: (err as Error).message, streaming: false });
     }
@@ -54,7 +84,8 @@ async function sendStream(q: string, id: string): Promise<void> {
     acc.onChunk({ text: '', done: false });
     streaming.value = true;
     try {
-        const response = await fetch(buildStreamUrl('/api/chat/stream', q), {
+        // KB-AI-017: 流式走 RAG 端点，带知识库范围；来源在流结束后另调 query 拉取。
+        const response = await fetch(buildRagStreamUrl('/api/conversation/stream', q, scopeKbIds()), {
             signal: abortController.signal,
         });
         if (!response.ok || !response.body) {
@@ -82,10 +113,16 @@ async function sendStream(q: string, id: string): Promise<void> {
                     session.updateMessage(id, {
                         provider: snap.provider,
                         usage: { promptTokens: 0, completionTokens: 0, totalTokens: snap.totalTokens },
-                        sources: demoSources,
                         streaming: false,
                     });
                     provider.value = snap.provider;
+                    // KB-AI-017: 流结束后另调非流式 query 拉真实来源；失败不覆盖答案。
+                    try {
+                        const result = await ragQuery(q, scopeKbIds());
+                        session.updateMessage(id, { sources: result.sources });
+                    } catch {
+                        emit('toast', '来源加载失败，答案已保留');
+                    }
                 } else if (ev.event === 'error') {
                     const error = JSON.parse(ev.data) as ErrorDto;
                     acc.onError(error.error);
@@ -137,7 +174,7 @@ function keys(event: KeyboardEvent): void {
 <template>
   <section>
     <div class="page-head" style="margin-bottom:16px">
-      <div><h1>智能问答</h1><p>基于知识库的检索增强问答（来源区为演示结构，见说明）。</p></div>
+      <div><h1>智能问答</h1><p>基于所选知识库范围的检索增强问答，来源真实可溯。</p></div>
       <div class="pill"><i class="dot"></i><span>当前模型：{{ provider }}</span></div>
     </div>
     <div class="chat-wrap">
@@ -145,11 +182,20 @@ function keys(event: KeyboardEvent): void {
         <div class="hd">会话列表</div>
         <div class="kb-pick">
           <label>知识库范围</label>
-          <select style="width:100%;margin-top:7px;font-size:12.5px">
-            <option>全部知识库</option>
-            <option>产品需求文档库</option>
-            <option>客服知识中心</option>
-          </select>
+          <label class="kb-all" style="display:flex;align-items:center;gap:7px;margin-top:8px;font-size:12.5px;cursor:pointer">
+            <input type="checkbox" :checked="allKbs" @change="selectAll" /> 全部知识库
+          </label>
+          <div class="kb-list" style="margin-top:6px;max-height:160px;overflow:auto">
+            <label v-for="kb in knowledgeBases" :key="kb.id"
+                   style="display:flex;align-items:center;gap:7px;margin:5px 0;font-size:12px;cursor:pointer">
+              <input type="checkbox" :checked="!allKbs && selectedKbIds.includes(kb.id)"
+                     @change="toggleKb(kb.id)" />
+              <span>{{ kb.name }}</span>
+            </label>
+            <div v-if="knowledgeBases.length === 0" style="font-size:11px;color:var(--txt-3)">
+              暂无知识库（范围=全部）
+            </div>
+          </div>
         </div>
         <ul class="sess">
           <li class="on">◉ 当前会话</li>
@@ -180,7 +226,7 @@ function keys(event: KeyboardEvent): void {
               <div v-if="msg.sources && msg.sources.length" class="sources">
                 <div v-for="(src, i) in msg.sources" :key="src.chunkId" class="src">
                   <span class="n">{{ i + 1 }}</span>
-                  <span>{{ src.docId }} · {{ src.content }}（{{ src.source }}，演示）</span>
+                  <span>{{ src.docId }} · {{ src.content }}（{{ src.source }}）</span>
                   <span class="score">{{ src.score.toFixed(2) }}</span>
                 </div>
               </div>
@@ -191,7 +237,7 @@ function keys(event: KeyboardEvent): void {
           <div class="box">
             <textarea v-model="question" :placeholder="useStream ? '向知识库提问，Enter 发送，Shift+Enter 换行…' : '非流式模式：Enter 发送…'" @keydown="keys"></textarea>
             <div class="row">
-              <span class="hint">{{ useStream ? 'SSE 逐块返回' : '一次性返回' }} · 来源区为演示结构</span>
+              <span class="hint">{{ useStream ? 'SSE 逐块返回' : '一次性返回' }} · 按所选知识库范围检索</span>
               <div class="spacer"></div>
               <button v-if="streaming" class="btn sm" @click="stop">停止生成</button>
               <button class="btn primary sm" :disabled="streaming || !question.trim()" @click="send">发送 ↗</button>

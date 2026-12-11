@@ -93,4 +93,21 @@ class ConversationControllerTest {
                         .content("{\"tenantId\":\"t1\",\"question\":\"请假制度？\",\"threadId\":\"\"}"))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void streamBlankQuestionReturnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/conversation/stream")
+                        .param("question", " ")
+                        .accept(MediaType.TEXT_EVENT_STREAM))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void parseKbIdsDeduplicatesAndTrims() {
+        org.junit.jupiter.api.Assertions.assertEquals(
+                java.util.List.of("a", "b"),
+                ConversationController.parseKbIds(" a , b ,a, ,"));
+        org.junit.jupiter.api.Assertions.assertTrue(ConversationController.parseKbIds("").isEmpty());
+        org.junit.jupiter.api.Assertions.assertTrue(ConversationController.parseKbIds(null).isEmpty());
+    }
 }

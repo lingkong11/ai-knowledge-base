@@ -15,6 +15,7 @@ import type {
     KnowledgeBaseListResponse,
     DocumentDto,
     DocumentListResponse,
+    RagAnswerDto,
 } from './types';
 import { tokenStore, tokenToHeader } from '../stores/auth.ts';
 import {
@@ -24,6 +25,7 @@ import {
     docListPath,
     docUploadPath,
     buildDocForm,
+    ragQueryBody,
 } from './kb.ts';
 
 /** 规范化 API 路径：确保单一前导斜杠、无尾随斜杠。无 DOM/fetch 依赖，便于 node 单测。 */
@@ -84,6 +86,11 @@ export function fetchHealth(): Promise<{ status: string }> {
 /** 非流式问答：返回 answer / provider / usage。 */
 export function chatOnce(question: string): Promise<ChatReply> {
     return postJson<ChatReply>('/chat', { question });
+}
+
+/** KB-AI-017: 非流式 RAG 问答，用于流式结束后拉取真实来源。 */
+export function ragQuery(question: string, kbIds: string[], topK = 5): Promise<RagAnswerDto> {
+    return postJson<RagAnswerDto>('/conversation/query', ragQueryBody(question, kbIds, topK));
 }
 
 /** 混合检索：queryVector 由客户端传入（离线演示可用固定向量）。 */

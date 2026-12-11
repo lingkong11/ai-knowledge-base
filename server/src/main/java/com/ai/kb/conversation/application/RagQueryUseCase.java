@@ -55,18 +55,8 @@ public class RagQueryUseCase {
         long start = System.nanoTime();
         Throwable failure = null;
         try {
-            List<RetrievedChunk> hits = search.apply(spec, question);
-            List<SourceRef> sources = new ArrayList<>();
-            if (hits != null) {
-                for (RetrievedChunk hit : hits) {
-                    sources.add(new SourceRef(hit.chunkId(), hit.docId(), hit.content(),
-                            hit.score(), hit.source()));
-                }
-            }
-            String context = contextBuilder.build(sources);
-            LlmRequest request = resolver == null
-                    ? renderer.render(question, context)
-                    : renderer.render(resolver.resolve(spec.tenantId()), question, context);
+            List<SourceRef> sources = retrieveSources(spec, question);
+            LlmRequest request = renderPrompt(spec, question, contextBuilder.build(sources));
             LlmResponse response = llmPort.call(request);
             TokenUsage usage = response.usage();
             return new RagAnswer(response.text(), sources,
@@ -80,5 +70,42 @@ public class RagQueryUseCase {
                         (System.nanoTime() - start) / 1_000_000, failure == null, failure);
             }
         }
+    }
+
+    /** KB-AI-017：流式 RAG——复用检索与 prompt 组装，改走 LlmPort.stream 逐块输出。 */
+    public void stream(FilterSpec spec, String question, com.ai.kb.modelgateway.domain.LlmStreamSink sink) {
+        long start = System.nanoTime();
+        Throwable failure = null;
+        try {
+            List<SourceRef> sources = retrieveSources(spec, question);
+            LlmRequest request = renderPrompt(spec, question, contextBuilder.build(sources));
+            llmPort.stream(request, sink);
+        } catch (RuntimeException e) {
+            failure = e;
+            throw e;
+        } finally {
+            if (callLogger != null) {
+                callLogger.record(CallNode.LLM, "INTERNAL", "rag-stream",
+                        (System.nanoTime() - start) / 1_000_000, failure == null, failure);
+            }
+        }
+    }
+
+    private List<SourceRef> retrieveSources(FilterSpec spec, String question) {
+        List<RetrievedChunk> hits = search.apply(spec, question);
+        List<SourceRef> sources = new ArrayList<>();
+        if (hits != null) {
+            for (RetrievedChunk hit : hits) {
+                sources.add(new SourceRef(hit.chunkId(), hit.docId(), hit.content(),
+                        hit.score(), hit.source()));
+            }
+        }
+        return sources;
+    }
+
+    private LlmRequest renderPrompt(FilterSpec spec, String question, String context) {
+        return resolver == null
+                ? renderer.render(question, context)
+                : renderer.render(resolver.resolve(spec.tenantId()), question, context);
     }
 }

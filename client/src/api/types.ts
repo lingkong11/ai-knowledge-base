@@ -155,3 +155,19 @@ export interface DocumentDto {
 export interface DocumentListResponse {
     items: DocumentDto[];
 }
+
+export interface SourceRefDto {
+    chunkId: string;
+    docId: string;
+    content: string;
+    score: number;
+    source: string;
+}
+
+export interface RagAnswerDto {
+    answer: string;
+    sources: SourceRefDto[];
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+}
