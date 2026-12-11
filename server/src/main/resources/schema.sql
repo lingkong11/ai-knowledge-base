@@ -118,3 +118,19 @@ CREATE TABLE IF NOT EXISTS api_call_log (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_api_call_log_trace ON api_call_log(tenant_id, trace_id, created_at);
+
+-- KB-AI-006: 请求维度 Token 用量
+CREATE TABLE IF NOT EXISTS token_usage_log (
+    id BIGSERIAL PRIMARY KEY,
+    trace_id TEXT NOT NULL,
+    tenant_id TEXT NOT NULL,
+    user_id TEXT,
+    prompt_tokens INT NOT NULL DEFAULT 0,
+    completion_tokens INT NOT NULL DEFAULT 0,
+    total_tokens INT NOT NULL DEFAULT 0,
+    degraded BOOLEAN NOT NULL DEFAULT false,
+    reason TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_token_usage_trace ON token_usage_log(tenant_id, trace_id);
+CREATE INDEX IF NOT EXISTS idx_token_usage_trace ON token_usage_log(tenant_id, trace_id, created_at);
