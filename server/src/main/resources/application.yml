@@ -4,44 +4,10 @@ server:
 spring:
   application:
     name: ai-knowledge-base
-  datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://postgres:5432/knowledge_base?stringtype=unspecified}
-    username: ${POSTGRES_USER:postgres}
-    password: ${POSTGRES_PASSWORD:}
-    driver-class-name: org.postgresql.Driver
-    hikari:
-      connection-init-sql: SET client_encoding = 'UTF8'
-  # KB-FIX-002: 启动时执行幂等建表，避免本机直连 PG 时业务表缺失
-  sql:
-    init:
-      mode: ${SQL_INIT_MODE:always}
-      schema-locations: classpath:schema.sql
-      continue-on-error: false
-  jpa:
-    hibernate:
-      ddl-auto: update
-    show-sql: false
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
-  servlet:
-    multipart:
-      max-file-size: 100MB
-      max-request-size: 100MB
-
-# ─── JWT ─────────────────────────────────────────────────────
-jwt:
-  secret: ${JWT_SECRET:}
-  expiration-ms: ${JWT_EXPIRATION_MS:7200000}
-
-# ─── 身份鉴权 ────────────────────────────────────────────────
-# 本机无鉴权调试时可设 false；部署必须保持 true
-identity:
-  auth-enabled: ${IDENTITY_AUTH_ENABLED:true}
 
 # ─── LLM（KB-AI-001 接入标准 ChatClient）─────────────────────
 llm:
-  provider: ${LLM_PROVIDER:mock}
+  provider: ${LLM_PROVIDER:dashscope}
   api:
     url: ${LLM_API_URL:}
     key: ${LLM_API_KEY:}
@@ -52,69 +18,6 @@ llm:
     timeout-ms: ${LLM_TIMEOUT_MS:15000}
     max-attempts: ${LLM_MAX_ATTEMPTS:3}
     backoff-ms: ${LLM_BACKOFF_MS:300}
-  # KB-AI-006: 程序化 Bulkhead + CircuitBreaker，默认宽松
-  resilience:
-    max-concurrent: ${LLM_MAX_CONCURRENT:4}
-    failure-rate-threshold: ${LLM_FAILURE_RATE_THRESHOLD:50}
-    minimum-calls: ${LLM_CIRCUIT_MIN_CALLS:5}
-    open-duration-ms: ${LLM_CIRCUIT_OPEN_MS:30000}
-    sliding-window-size: ${LLM_CIRCUIT_WINDOW:20}
-    permitted-half-open-calls: ${LLM_CIRCUIT_HALF_OPEN_CALLS:2}
-  # KB-AI-006: 轻量 token 预算（估算，不是精确 tokenizer）
-  budget:
-    max-prompt-tokens: ${LLM_MAX_PROMPT_TOKENS:6000}
-    max-total-tokens: ${LLM_MAX_TOTAL_TOKENS:12000}
-    chars-per-token: ${LLM_CHARS_PER_TOKEN:4}
-
-# ─── Embedding ───────────────────────────────────────────────
-embedding:
-  provider: ${EMBEDDING_PROVIDER:mock}
-  api:
-    url: ${EMBEDDING_API_URL:}
-    key: ${EMBEDDING_API_KEY:}
-  model: ${EMBEDDING_MODEL:qwen3.7-text-embedding-flash}
-  dim: ${EMBEDDING_DIM:1024}
-  # KB-FIX-003: DashScope 单次 input 上限 25 条，分批调用
-  batch-size: ${EMBEDDING_BATCH_SIZE:25}
-
-# ─── 文档上传与入库 ──────────────────────────────────────────
-knowledge:
-  upload-dir: ${KNOWLEDGE_UPLOAD_DIR:./uploads}
-
-# ─── RAG ─────────────────────────────────────────────────────
-rag:
-  top-k: ${RAG_TOP_K:5}
-  max-context: ${RAG_MAX_CONTEXT:4000}
-
-# ─── MinIO ───────────────────────────────────────────────────
-minio:
-  endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
-  access-key: ${MINIO_ACCESS_KEY:minioadmin}
-  secret-key: ${MINIO_SECRET_KEY:}
-  bucket: ${MINIO_BUCKET:knowledge-base}
-  auto-create-bucket: ${MINIO_AUTO_CREATE:true}
-
-# ─── Rerank（KB-AI-004 T0）──────────────────────────────────
-rerank:
-  provider: ${RERANK_PROVIDER:mock}
-  api:
-    key: ${RERANK_API_KEY:}
-  model: ${RERANK_MODEL:qwen3.7-text-rerank}
-  top-n: ${RERANK_TOP_N:20}
-
-# ─── Agent（KB-AI-004 起生效）───────────────────────────────
-agent:
-  max-rounds: ${AGENT_MAX_ROUNDS:8}
-  token-budget: ${AGENT_TOKEN_BUDGET:12000}
-  tool:
-    circuit-threshold: ${TOOL_CIRCUIT_THRESHOLD:3}
-  checkpoint:
-    provider: ${AGENT_CHECKPOINT_PROVIDER:postgres}
-    create-tables: ${AGENT_CHECKPOINT_CREATE_TABLES:true}
-
-# ─── Spring AI：使用纯模型库（非 starter），不产生自动配置 Bean ──
-# ChatClient / EmbeddingModel 由应用按 provider 编程式构建（KB-AI-001 起）
-# 避免缺 key 时启动失败（旧 dev KB-OPT-014 踩坑点）
 
 logging:
   level:
