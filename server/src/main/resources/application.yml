@@ -4,6 +4,16 @@ server:
 spring:
   application:
     name: ai-knowledge-base
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/knowledge_base?stringtype=unspecified}
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+
+embedding:
+  api-url: ${EMBEDDING_API_URL:}       # MaaS 端点，含 /compatible-mode/v1
+  api-key: ${EMBEDDING_API_KEY:}
+  model: ${EMBEDDING_MODEL:text-embedding-v3}   # 可用 EMBEDDING_MODEL 覆盖；输出须为 1024 维
 
 # ─── LLM（KB-AI-001 接入标准 ChatClient）─────────────────────
 llm:
