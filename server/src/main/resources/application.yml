@@ -11,9 +11,49 @@ spring:
     driver-class-name: org.postgresql.Driver
 
 embedding:
-  api-url: ${EMBEDDING_API_URL:}       # MaaS 端点，含 /compatible-mode/v1
+  api-url: ${EMBEDDING_API_URL:}       # MaaS 端点，含 /compatible-mode/v1（仅旧版 prod 教学配置用）
   api-key: ${EMBEDDING_API_KEY:}
   model: ${EMBEDDING_MODEL:text-embedding-v3}   # 可用 EMBEDDING_MODEL 覆盖；输出须为 1024 维
+
+# ─── 真实向量模块（com.ai.kb.rag.embed，默认启动即加载）──────────
+# 所有参数集中在此，改模型/端点/切块/检索只需改这里或对应环境变量，不动 Java。
+rag:
+  embed:
+    api-url: ${EMBEDDING_API_URL:}               # MaaS 兼容端点，可含 /compatible-mode/v1（代码自动剥后缀）
+    api-key: ${EMBEDDING_API_KEY:}               # 务必走环境变量，不写死
+    model: ${EMBEDDING_MODEL:text-embedding-v3}  # 模型名，输出维度须与下方 dimensions 一致
+    dimensions: ${EMBEDDING_DIMENSIONS:1024}     # 向量维度，用于 pgvector 建表 vector(1024)
+    send-dimensions: ${EMBEDDING_SEND_DIMENSIONS:false}  # MaaS 默认输出即目标维度时保持 false
+    doc-text-type: ${EMBEDDING_DOC_TEXT_TYPE:document}   # 入库编码空间
+    query-text-type: ${EMBEDDING_QUERY_TEXT_TYPE:query}  # 检索编码空间，与入库配对
+    vector-table: ${EMBED_VECTOR_TABLE:rag_embed_vector} # 独立表，不碰 document_chunk
+    id-type: ${EMBED_ID_TYPE:TEXT}               # 字符串 id 必须用 TEXT
+    initialize-schema: ${EMBED_INIT_SCHEMA:true} # 启动自动建表
+    chunk-size: ${EMBED_CHUNK_SIZE:100}
+    chunk-overlap: ${EMBED_CHUNK_OVERLAP:20}
+    min-chunk-chars: ${EMBED_MIN_CHUNK_CHARS:20}
+    top-k: ${EMBED_TOP_K:5}
+    similarity-threshold: ${EMBED_SIM_THRESHOLD:0.0}
+    seed-on-start: ${EMBED_SEED_ON_START:true}
+    seed-docs:
+      - id: doc-A
+        tenant-id: t1
+        doc-type: PUBLIC
+        text: |
+          差旅报销制度（内部公开）。一线城市出差住宿费每晚上限 500 元，其他城市 300 元。
+          交通费实报实销，报销需在出差结束后 30 天内提交，发票必须是增值税专用发票。
+      - id: doc-B
+        tenant-id: t1
+        doc-type: HR_ONLY
+        text: |
+          薪酬保密制度（仅限 HR）。员工薪酬信息属于公司机密，任何员工不得打听或传播他人薪资。
+          违反者视情节给予警告直至解除劳动合同，薪资调整由 HR 统一通知本人。
+      - id: doc-C
+        tenant-id: t2
+        doc-type: PUBLIC
+        text: |
+          差旅报销制度（内部公开）。一线城市出差住宿费每晚上限 800 元，其他城市 400 元。
+          交通费实报实销，报销需在出差结束后 30 天内提交。
 
 # ─── LLM（KB-AI-001 接入标准 ChatClient）─────────────────────
 llm:

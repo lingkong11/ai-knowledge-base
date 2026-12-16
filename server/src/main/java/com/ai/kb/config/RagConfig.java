@@ -6,7 +6,7 @@ import org.springframework.ai.vectorstore.SimpleVectorStore;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-@Configuration
+//@Configuration
 public class RagConfig {
     @Bean
     public MockEmbeddingModel mockEmbeddingModel() {
